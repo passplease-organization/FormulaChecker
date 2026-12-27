@@ -1,0 +1,56 @@
+name: 漏洞或核验错误
+description: 报告错误接受、错误拒绝、解析异常或崩溃，须提供日志与复现文件
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue 默认公开。请先移除私人信息、凭据和未公开的工程数据。涉及可利用安全漏洞的细节请优先通过仓库的私密安全报告渠道联系维护者。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 问题类型
+      options:
+        - 错误推导被接受
+        - 正确推导被拒绝
+        - 解析或运行异常
+        - 文档与程序不符
+        - 其他问题
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 填写 fcheck 版本或提交号，以及系统、Python 版本或镜像标签。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现命令、预期与实际结果
+      description: 指出首次异常的公式标签或工况，并解释数学依据。
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 完整运行日志
+      description: 粘贴脱敏后的命令输出、退出码及异常堆栈。也可附 check proof.md --json 输出文件。
+    validations:
+      required: true
+  - type: textarea
+    id: conditions
+    attributes:
+      label: 条件文件 conditions.md
+      description: 上传完整文件或提供下载链接，也可用代码围栏粘贴完整原文。请保留核验指令。
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: 出问题的推导文件 proof.md
+      description: 上传能复现问题的文件或提供下载链接，也可用代码围栏粘贴完整原文。只提供截图无法重放。
+    validations:
+      required: true

@@ -1,0 +1,160 @@
+# 1 孔子结构输入
+
+符号映射与适用范围见上级目录说明。编号从上到下。
+
+<!-- fcheck: id=D2 rule=DECLARE dim=1 kind=binary -->
+$$
+d_{1}
+$$
+
+<!-- fcheck: id=D3 rule=DECLARE dim=1 kind=binary -->
+$$
+d_{2}
+$$
+
+<!-- fcheck: id=D4 rule=DECLARE dim=L^2T^-2 -->
+$$
+E_{0}
+$$
+
+<!-- fcheck: id=D5 rule=DECLARE dim=L^2T^-2 -->
+$$
+E_{1}
+$$
+
+<!-- fcheck: id=D6 rule=DECLARE dim=L^2T^-2 -->
+$$
+X_{1}
+$$
+
+<!-- fcheck: id=D7 rule=DECLARE dim=L^2T^-2 -->
+$$
+P
+$$
+
+<!-- fcheck: id=D8 rule=DECLARE dim=L^2T^-2 -->
+$$
+Y
+$$
+
+<!-- fcheck: id=D9 rule=DECLARE dim=L^2T^-2 -->
+$$
+J
+$$
+
+<!-- fcheck: id=D10 rule=DECLARE dim=L^2T^-2 -->
+$$
+U
+$$
+
+<!-- fcheck: id=D11 rule=DECLARE dim=L^2T^-2 -->
+$$
+V
+$$
+
+<!-- fcheck: id=D12 rule=DECLARE dim=L^2T^-2 -->
+$$
+h
+$$
+
+<!-- fcheck: id=D13 rule=DECLARE dim=L^3T^-1 -->
+$$
+F_{0}
+$$
+
+<!-- fcheck: id=D14 rule=DECLARE dim=L^3T^-1 -->
+$$
+F_{1}
+$$
+
+<!-- fcheck: id=D15 rule=DECLARE dim=L^3T^-1 -->
+$$
+q_{1}
+$$
+
+<!-- fcheck: id=D16 rule=DECLARE dim=L^3T^-1 -->
+$$
+Q
+$$
+
+<!-- fcheck: id=D17 rule=DECLARE dim=L^3T^-1 -->
+$$
+R
+$$
+
+<!-- fcheck: id=D18 rule=DECLARE dim=L^3T^-1 -->
+$$
+B
+$$
+
+<!-- fcheck: id=D19 rule=DECLARE dim=L^2 -->
+$$
+S
+$$
+
+<!-- fcheck: id=N rule=NONZERO -->
+$$
+S\ne 0
+$$
+
+<!-- fcheck: id=Order rule=ORDER -->
+$$
+d_{1}\geq d_{2}
+$$
+
+<!-- fcheck: id=Down rule=AXIOM -->
+$$
+U=\frac{R^2}{2S^2}
+$$
+
+<!-- fcheck: id=Up rule=AXIOM -->
+$$
+V=\frac{(Q-R)^2}{2S^2}
+$$
+
+<!-- fcheck: id=Jump rule=AXIOM -->
+$$
+J=U-V+h
+$$
+
+## 侧孔下支路、上支路与局部连续方程
+
+<!-- fcheck: id=L1 rule=AXIOM -->
+$$
+X_{1}+d_{1}*(1-d_{2})*J=E_{1}
+$$
+
+<!-- fcheck: id=T1 rule=AXIOM -->
+$$
+X_{1}=E_{0}+1*(1-d_{1})*J
+$$
+
+<!-- fcheck: id=C1 rule=AXIOM -->
+$$
+-F_{0}+F_{1}+q_{1}=1*(1-d_{2})*Q
+$$
+
+## 底部与棒端所在段的局部压力关系
+
+<!-- fcheck: id=End rule=AXIOM -->
+$$
+E_{1}+d_{2}*J=Y
+$$
+
+<!-- fcheck: id=Tail rule=AXIOM -->
+$$
+-F_{1}+B=d_{2}*Q
+$$
+
+<!-- fcheck: id=Rod rule=AXIOM -->
+$$
+P=\begin{cases}
+E_{1} & d_{2}=0\\
+Y & d_{2}=1
+\end{cases}
+$$
+
+<!-- fcheck: id=FlowName rule=AXIOM -->
+$$
+R=B+(1-d_{1})*q_{1}
+$$

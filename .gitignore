@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+*.log
+.env
+.env.*
+.DS_Store
+*.html
+**/核验明细.json
+**/明细.json
+
+/target/
+/.cargo-local/

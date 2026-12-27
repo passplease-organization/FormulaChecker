@@ -1,0 +1,118 @@
+name: 核验、源码打包与镜像发布
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: 自动测试 Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -B scripts/ci.py
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: 检查版本与标签
+        id: meta
+        run: |
+          version="$(python -B fcheck.py version)"
+          version="${version#fcheck }"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo '标签与程序版本不一致'; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: 打包源码并从解压目录独立测试
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          python -B scripts/package.py
+          cd dist
+          sha256sum -c "fcheck-$VERSION-source.zip.sha256"
+          python -m zipfile -e "fcheck-$VERSION-source.zip" .
+          cd "fcheck-$VERSION"
+          python -B scripts/ci.py
+      - name: 从已核验的源码构建并运行容器
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          cd "dist/fcheck-$VERSION"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" -t fcheck:verified .
+          docker run --rm --read-only --network none fcheck:verified version
+          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/examples/proof.md
+          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/混合核验/proof.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fcheck-source
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+      - name: 保存已测试镜像供发布作业使用
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: docker save fcheck:verified | gzip -1 > dist/image.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: verified-image
+          path: dist/image.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-image
+      - name: 加载已测试镜像
+        run: docker load -i image.tar.gz
+      - name: 仅发布到 GHCR
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for tag in "$VERSION" "sha-$GITHUB_SHA"; do
+            docker tag fcheck:verified "$image:$tag"
+            docker push "$image:$tag"
+          done

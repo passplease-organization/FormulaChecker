@@ -1,0 +1,35 @@
+name: 功能增强
+description: 提议新的数学规则、语法或工具能力，须给出用例与正确推导
+title: "[Enhancement] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 希望实现什么功能
+      description: 说明适用场景、当前限制和希望得到的结果。
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 具体使用示例
+      description: 请举一个实际输入、预期语法或命令，并说明应如何核验和输出。
+    validations:
+      required: true
+  - type: textarea
+    id: derivation
+    attributes:
+      label: 至少一组正确的公式推导
+      description: 用 Markdown 和 LaTeX 写明符号、适用范围、基础前提、各步依据和正确结论。即使当前不支持该语法，也请提供可供人工验证的原式。
+      placeholder: |
+        条件：x 为实数且 x ≠ 0。
+        推导：由 x y = z，两边同除以非零的 x，得到 y = z/x。
+        预期：条件齐全时接受，缺少非零条件时拒绝。
+    validations:
+      required: true
+  - type: textarea
+    id: counterexample
+    attributes:
+      label: 应拒绝的反例或边界情况（可选）
+      description: 如遗漏零点、错误合并工况、指标越界或丢失残项。
