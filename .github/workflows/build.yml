@@ -1,4 +1,4 @@
-name: 核验、源码打包与镜像发布
+name: Test and release / 测试与发布
 on:
   push:
     branches: ['**']
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   tests:
-    name: Rust 核验 ${{ matrix.os }}
+    name: Tests / 自动测试 · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -25,15 +25,61 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -X utf8 -B scripts/ci.py
+      - name: Run the full suite / 运行完整测试
+        run: python -X utf8 -B scripts/ci.py
+      - name: Archive the tested binary / 打包已测试的程序
+        shell: bash
+        working-directory: target/release
+        run: |
+          host="$(rustc -vV | awk '/^host:/ {print $2}')"
+          test -n "$host"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -c "fcheck-$host.zip" fcheck.exe
+          else
+            tar -czf "fcheck-$host.tar.gz" fcheck
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: fcheck-${{ matrix.os }}
-          path: target/release/fcheck${{ runner.os == 'Windows' && '.exe' || '' }}
+          path: |
+            target/release/fcheck-*.zip
+            target/release/fcheck-*.tar.gz
           if-no-files-found: error
 
+  linux-packages:
+    name: Linux packages / Linux 安装包 · ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install packaging tools / 安装打包工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          if [[ "${{ matrix.arch }}" == arm64 ]]; then
+            sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
+            rustup target add aarch64-unknown-linux-gnu
+          fi
+      - name: Build and test DEB and AppImage / 构建并核验两种安装包
+        run: bash scripts/package-linux.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fcheck-linux-${{ matrix.arch }}
+          path: |
+            dist/linux/*.deb
+            dist/linux/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+
   build:
-    needs: tests
+    name: Source and Docker / 源码与镜像
+    needs: [tests, linux-packages]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -45,17 +91,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: 检查版本与标签
+      - name: Check version and tag / 校验版本与标签
         id: meta
         run: |
           version="$(cargo run --release --locked -- version)"
           version="${version#fcheck }"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo '标签与程序版本不一致'; exit 1; }
+            [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo 'Tag does not match the program version'; exit 1; }
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: 打包源码并从解压目录独立测试
+      - name: Build and test the source archive / 打包并复测源码
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
@@ -65,7 +111,7 @@ jobs:
           python -m zipfile -e "fcheck-$VERSION-source.zip" .
           cd "fcheck-$VERSION"
           python -B scripts/ci.py
-      - name: 从已核验的源码构建并运行容器
+      - name: Build and smoke-test the container / 构建并试运行镜像
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
@@ -74,8 +120,8 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$VERSION" -t fcheck:verified .
           docker run --rm --read-only --network none fcheck:verified version
-          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/examples/proof.md
-          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/混合核验/proof.md
+          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/examples/basic/proof.md
+          docker run --rm --read-only --network none -v "$PWD:/data:ro" fcheck:verified check /data/examples/mixed/proof.md
       - uses: actions/upload-artifact@v4
         with:
           name: fcheck-source
@@ -83,7 +129,7 @@ jobs:
             dist/*.zip
             dist/*.sha256
           if-no-files-found: error
-      - name: 保存已测试镜像供发布作业使用
+      - name: Save the tested image for publication / 保存已测镜像
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: docker save fcheck:verified | gzip -1 > dist/image.tar.gz
       - uses: actions/upload-artifact@v4
@@ -96,6 +142,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    name: Publish to GHCR / 发布容器镜像
     needs: build
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -107,9 +154,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: verified-image
-      - name: 加载已测试镜像
+      - name: Load the tested image / 加载已测镜像
         run: docker load -i image.tar.gz
-      - name: 仅发布到 GHCR
+      - name: Publish to GHCR / 发布镜像
         env:
           VERSION: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -121,3 +168,45 @@ jobs:
             docker tag fcheck:verified "$image:$tag"
             docker push "$image:$tag"
           done
+
+  release:
+    name: GitHub Release / 发布程序与源码
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fcheck-*
+          path: release
+          merge-multiple: true
+      - name: Verify downloads / 确认三平台程序与源码齐全
+        working-directory: release
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          sha256sum -c "fcheck-$VERSION-source.zip.sha256"
+          test -s fcheck-*-unknown-linux-gnu.tar.gz
+          test -s fcheck-*-apple-darwin.tar.gz
+          test -s fcheck-*-pc-windows-msvc.zip
+          for arch in amd64 arm64; do
+            test -s "fcheck_${VERSION}_${arch}.deb"
+            test -s "fcheck-${VERSION}-${arch}.AppImage"
+            test "$(dpkg-deb -f "fcheck_${VERSION}_${arch}.deb" Architecture)" = "$arch"
+          done
+          sha256sum -- *.tar.gz *.zip *.deb *.AppImage > SHA256SUMS
+      - name: Create GitHub Release / 创建 GitHub 发布版本
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "fcheck $GITHUB_REF_NAME" \
+            --notes 'Choose a download for your OS and CPU. Linux DEB and AppImage packages are available for amd64 and arm64. Verify it with SHA256SUMS. This AI-developed project primarily supports Linux. Windows and macOS receive automated tests.
+
+          Linux 提供 amd64 和 arm64 的 DEB 与 AppImage。请按操作系统和 CPU 架构选择文件，并使用 SHA256SUMS 校验。本项目由 AI 开发，主要维护 Linux 版本，Windows 和 macOS 也运行自动测试。' \
+            *.tar.gz *.zip *.deb *.AppImage SHA256SUMS

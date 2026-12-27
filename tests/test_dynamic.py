@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 from fcheck import check
-from test_fcheck import block
+from tests.test_fcheck import block
 
 C=block('DECLARE dim=1','x','X')+block('DECLARE dim=1','y','Y')
 S=block('SPLIT','x','S')
@@ -59,7 +59,7 @@ class Dynamic(unittest.TestCase):
         self.assertEqual((r['peak_branches'],r['branches']),(3,1))
 
     def test_side(self):
-        root=Path(__file__).parent/'多孔核验'/'3孔'
+        root=Path(__file__).resolve().parents[1] / 'examples'/'multi-port'/'ports-3'
         p=(root/'proof.md').read_text()
         c=(root/'conditions.md').read_text()
         r=self.ok(p,c)

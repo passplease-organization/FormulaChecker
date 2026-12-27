@@ -2,13 +2,13 @@
 from pathlib import Path
 import sys,json,html
 root=Path(__file__).resolve().parent
-sys.path.insert(0,str(root.parent))
+sys.path.insert(0,str(root.parent.parent))
 from fcheck import check
-from 生成 import generate
+from generate import generate
 rows=[]
 for n in [1,2,3,6,24]:
     generate(n)
-    folder=root/f'{n}孔'
+    folder=root/f'ports-{n}'
     c,p=[(folder/f).read_text() for f in ('conditions.md','proof.md')]
     result=check(c,p)
     assert result['status']=='VERIFIED',result.get('first_error')
@@ -18,7 +18,7 @@ for n in [1,2,3,6,24]:
     rows.append([n,len(steps),merge['checked'],merge['remaining'],result['branches']])
     print(rows[-1])
     if n==3:
-        (folder/'明细.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+        (folder/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
         bad=[]
         for name,old,new in [('遗漏棒端位于第二段','At1,At2,At3','At1,At3'),
                              ('顶部符号改反','P-J=E_{0}','P+J=E_{0}'),
@@ -39,5 +39,5 @@ page='''<!doctype html><html lang="zh"><meta charset="utf-8"><title>多孔方程
 page+=table(['孔数','推导步骤','合并前','合并后','后续重新展开'],rows)
 page+='<p>合并得到共同底孔关系 P = Y。继续核验每孔与局部反代时再次使用几何状态，因此最终工况数回升。</p><h2>三孔反例均被拒绝</h2>'
 page+=table(['改动','失败位置','首次失败状态','原因'],bad)
-page+='<p><a href="说明.md">公式映射</a> · <a href="3孔/conditions.md">三孔条件</a> · <a href="3孔/proof.md">三孔推导</a> · <a href="3孔/明细.json">核验明细</a></p></html>'
-(root/'报告.html').write_text(page)
+page+='<p><a href="notes.md">公式映射</a> · <a href="ports-3/conditions.md">三孔条件</a> · <a href="ports-3/proof.md">三孔推导</a> · <a href="ports-3/report.json">核验明细</a></p></html>'
+(root/'report.html').write_text(page)

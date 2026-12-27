@@ -7,7 +7,7 @@ def block(doc,i,r,s):
 
 def generate(n):
     assert 1<=n<=24
-    root=Path(__file__).parent/f'{n}孔'
+    root=Path(__file__).parent/f'ports-{n}'
     root.mkdir(exist_ok=True)
     C=[f'# {n} 孔子结构输入','符号映射与适用范围见上级目录说明。编号从上到下。']
     P=['# 由局部接口推出整体方程并反向检查','## 流量与能量修正项']

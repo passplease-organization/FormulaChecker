@@ -2,9 +2,9 @@
 from pathlib import Path
 import unittest
 from fcheck import check
-from test_fcheck import block
+from tests.test_fcheck import block
 
-root=Path(__file__).parent/'混合核验'
+root=Path(__file__).resolve().parents[1] / 'examples'/'mixed'
 C,P=[(root/file).read_text() for file in ('conditions.md','proof.md')]
 BASE=C.split('<!-- fcheck: id=Path')[0]
 
@@ -72,7 +72,7 @@ class Mixed(unittest.TestCase):
         self.assertEqual(r['branches'],2)
 
     def test_previous_k_proof_with_direction(self):
-        folder=root.parent/'符号多孔核验'
+        folder=root.parent/'symbolic-ports'
         c,p=[(folder/file).read_text() for file in ('conditions.md','proof.md')]
         p+=block('SPLIT','B','BottomSplit')
         for v,name in [(-1,'Back'),(0,'Stopped'),(1,'Forward')]:

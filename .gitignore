@@ -10,8 +10,7 @@ build/
 .env.*
 .DS_Store
 *.html
-**/核验明细.json
-**/明细.json
+/examples/**/report.json
 
 /target/
 /.cargo-local/

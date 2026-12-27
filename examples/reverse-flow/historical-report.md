@@ -4,9 +4,9 @@
 
 ~~~sh
 
-python3 ../fcheck.py check proof.md
+python3 ../../fcheck.py check proof.md
 
-python3 测试.py
+python3 review.py
 
 ~~~
 
@@ -14,19 +14,19 @@ python3 测试.py
 
 - 转写推导（proof.md）退出码 0，VERIFIED  
 
-- 直接保留符号函数（原式探测.md）退出码 2，PARSE_ERROR Raw 未声明的符号或不支持的命令 \operatorname
+- 直接保留符号函数（original-expression.md）退出码 2，PARSE_ERROR Raw 未声明的符号或不支持的命令 \operatorname
 
-- 两种参考速度的恒等性（参考速度对照.md）退出码 1，INVALID_STEP Speed 等式两侧之差与依据不一致
+- 两种参考速度的恒等性（reference-velocity.md）退出码 1，INVALID_STEP Speed 等式两侧之差与依据不一致
 
-- 故意将 Q_2^2-Q_1^2 改为 Q_1^2-Q_2^2（反例B3.md）退出码 1，INVALID_STEP B3 等式两侧之差与依据不一致
+- 故意将 Q_2^2-Q_1^2 改为 Q_1^2-Q_2^2（counterexample-b3.md）退出码 1，INVALID_STEP B3 等式两侧之差与依据不一致
 
-- 故意将 Q_1-1 改为 Q_1+1（反例S100.md）退出码 1，INVALID_STEP S100 等式两侧之差与依据不一致
+- 故意将 Q_1-1 改为 Q_1+1（counterexample-s100.md）退出码 1，INVALID_STEP S100 等式两侧之差与依据不一致
 
-- 故意将 -s_1 u+s_2 v 改为 s_1 u+s_2 v（反例R10.md）退出码 1，INVALID_STEP R10 等式两侧之差与依据不一致
+- 故意将 -s_1 u+s_2 v 改为 s_1 u+s_2 v（counterexample-r10.md）退出码 1，INVALID_STEP R10 等式两侧之差与依据不一致
 
-- 故意将 =-2 改为 =2（反例V1.md）退出码 1，INVALID_STEP V1 等式两侧之差与依据不一致
+- 故意将 =-2 改为 =2（counterexample-v1.md）退出码 1，INVALID_STEP V1 等式两侧之差与依据不一致
 
-- 故意将 +g L 改为 -g L（反例T6.md）退出码 1，INVALID_STEP T6 等式两侧之差与依据不一致
+- 故意将 +g L 改为 -g L（counterexample-t6.md）退出码 1，INVALID_STEP T6 等式两侧之差与依据不一致
 
 ## 覆盖范围
 

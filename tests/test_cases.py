@@ -2,9 +2,9 @@
 import unittest
 from pathlib import Path
 from fcheck import check
-from test_fcheck import block
+from tests.test_fcheck import block
 
-folder=Path(__file__).parent/'分段核验'
+folder=Path(__file__).resolve().parents[1] / 'examples'/'piecewise'
 C=(folder/'conditions.md').read_text()
 P=(folder/'proof.md').read_text()
 X=block('DECLARE dim=1','x','X')
@@ -71,7 +71,7 @@ class BranchTests(unittest.TestCase):
         self.expect(c,block('SUB from=A_2,A_1','1=2'),'INVALID_STEP')
 
     def test_previous(self):
-        old=folder.parent/'倒流核验'
+        old=folder.parent/'reverse-flow'
         self.expect((old/'conditions.md').read_text(),(old/'proof.md').read_text())
 
     def test_explicit_nonzero(self):

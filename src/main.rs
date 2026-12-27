@@ -5,10 +5,46 @@ use std::{
     path::PathBuf,
     process::ExitCode,
 };
+fn help(command: Option<&str>) {
+    println!(
+        "fcheck {} — Engineering derivation checker / 工程公式推导核验器",
+        env!("CARGO_PKG_VERSION")
+    );
+    if command == Some("version") {
+        println!("Usage / 用法  fcheck version\nPrint the version and exit. / 输出版本号并退出。");
+        return;
+    }
+    if command != Some("check") {
+        println!("\nCommands / 命令\n  check       Verify a Markdown proof / 核验 Markdown 推导\n  version     Print the version / 查看版本");
+    }
+    println!(
+        "
+Usage / 用法
+  fcheck check <proof.md|-> [--conditions FILE] [--json]
+
+Options / 选项
+  -                  Read the proof from stdin / 从标准输入读取推导
+  --conditions FILE  Use one conditions file / 指定唯一条件文件
+                     Default: conditions.md beside the proof / 默认使用推导同目录的 conditions.md
+  --json             Print a JSON report / 输出 JSON 报告
+  -h, --help         Show help / 显示帮助
+  -V, --version      Print the version / 显示版本号
+
+Examples / 示例
+  fcheck check proof.md
+  fcheck check proof.md --conditions conditions.md --json
+
+Exit codes / 退出码
+  0  Verified / 核验通过
+  1  Verification failed / 核验未通过
+  2  Input or command error / 输入或命令错误"
+    );
+}
+
 fn run() -> Result<u8, String> {
     let mut args = env::args_os().skip(1);
     let (mut proof, mut cond, mut json, mut positional) = (None, None, false, false);
-    let mut cmd = None;
+    let mut cmd: Option<std::ffi::OsString> = None;
     while let Some(arg) = args.next() {
         if !positional {
             if arg == "--" {
@@ -16,9 +52,11 @@ fn run() -> Result<u8, String> {
                 continue;
             }
             if arg == "--help" || arg == "-h" {
-                println!(
-                    "用法 fcheck version 或 fcheck check 推导文件 [--conditions 条件文件] [--json]"
-                );
+                help(cmd.as_deref().and_then(|s| s.to_str()));
+                return Ok(0);
+            }
+            if arg == "--version" || arg == "-V" {
+                println!("fcheck {}", env!("CARGO_PKG_VERSION"));
                 return Ok(0);
             }
             if arg == "--json" {

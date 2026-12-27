@@ -1,5 +1,7 @@
 # fcheck 0.6 推导写作规范
 
+[English](writing-standard.md) · **简体中文**
+
 这份文件可单独交给网页版 AI。以下指令面向推导作者。目标是交付可由 fcheck 直接读取、可由人逐步审阅的受限 Markdown。
 
 ## 1. 交付约定

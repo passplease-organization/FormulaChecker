@@ -2,9 +2,9 @@
 from pathlib import Path
 import unittest
 from fcheck import check
-from test_fcheck import block
+from tests.test_fcheck import block
 
-folder=Path(__file__).parent/'符号多孔核验'
+folder=Path(__file__).resolve().parents[1] / 'examples'/'symbolic-ports'
 C=(folder/'conditions.md').read_text()
 P=(folder/'proof.md').read_text()
 

@@ -1,10 +1,15 @@
 # fcheck 命令与规则参考
 
-按 README.md 构建 Rust 程序，将可执行文件所在目录加入 PATH 后在项目根目录运行。完整回归脚本另需 Python 3.10+。本页记录当前规则。
+[English](usage.md) · **简体中文**
+
+按 README.zh-CN.md 构建 Rust 程序，将可执行文件所在目录加入 PATH 后在项目根目录运行。完整回归脚本另需 Python 3.10+。本页记录当前规则。
 
 ~~~sh
-fcheck check examples/proof.md
-fcheck check examples/proof.md --conditions examples/conditions.md --json
+fcheck --help
+fcheck check --help
+fcheck --version
+fcheck check examples/basic/proof.md
+fcheck check examples/basic/proof.md --conditions examples/basic/conditions.md --json
 python3 -B scripts/ci.py
 ~~~
 
@@ -12,7 +17,7 @@ python3 -B scripts/ci.py
 
 ## 文档约定
 
-参考 [条件](examples/conditions.md) 和 [推导](examples/proof.md)。每个独立成行的双美元符号块只放一个声明或等式。前面紧接一行 HTML 注释，参数之间用空格隔开。标签以英文字母开头且全局唯一。正文和行内数学没有证明效力。围栏代码块只作为示例，忽略其中内容。仅支持这种受限 Markdown，不能检查其他渲染器显示的所有数学内容。
+参考 [条件](../examples/basic/conditions.md) 和 [推导](../examples/basic/proof.md)。每个独立成行的双美元符号块只放一个声明或等式。前面紧接一行 HTML 注释，参数之间用空格隔开。标签以英文字母开头且全局唯一。正文和行内数学没有证明效力。围栏代码块只作为示例，忽略其中内容。仅支持这种受限 Markdown，不能检查其他渲染器显示的所有数学内容。
 
 ~~~md
 <!-- fcheck: id=E3 rule=SUBST from=E1 using=E2 -->
@@ -41,11 +46,11 @@ $$
 
 ## v0.3 分段、流向和方程组
 
-运行以下命令可复现[分段示例](分段核验/proof.md)，其前提见[条件文件](分段核验/conditions.md)。
+运行以下命令可复现[分段示例](../examples/piecewise/proof.md)，其前提见[条件文件](../examples/piecewise/conditions.md)。
 
 ~~~sh
-fcheck check 分段核验/proof.md
-fcheck check 分段核验/proof.md --json
+fcheck check examples/piecewise/proof.md
+fcheck check examples/piecewise/proof.md --json
 python3 -B scripts/ci.py
 ~~~
 
@@ -111,25 +116,25 @@ $$
 - MERGE 的 from 列举依据，每个允许组合必须恰好命中一条。程序按各自工况比较统一式与该依据的左右残差，允许整体变号。有额外代入或消元时先在 CASE 内完成。合并不会自动寻找总结公式。
 - over=all 释放全部当前轴，over=x,y 只释放所列轴。依赖已释放轴的局部标签不能再引用。统一公式若含分支量，引用时会重新展开所需轴。JSON 的 checked、remaining、peak_branches 分别给出当前检查数、步骤后组合数和峰值。branches 表示结束时组合数。
 - 任意有限工程场景可以在条件文件用 DECLARE kind=enum size=5 dim=1 声明编号 0 到 4，再按编号写 CASE。场景编号与真实区间的对应、互斥和完备性由输入者保证。程序只核验编号覆盖及其各自的代数式，不能从编号推断其他物理量的范围。
-- 多孔对照见[三孔条件](多孔核验/3孔/conditions.md)及[三孔推导](多孔核验/3孔/proof.md)。运行 python3 -B scripts/ci.py 可复查作用域、漏分支、重叠、错误总结、重开和部分合并。
+- 多孔对照见[三孔条件](../examples/multi-port/ports-3/conditions.md)及[三孔推导](../examples/multi-port/ports-3/proof.md)。运行 python3 -B scripts/ci.py 可复查作用域、漏分支、重叠、错误总结、重开和部分合并。
 
 ## v0.5 任意正整数 k 的符号模式
 
-在条件文件第一条使用 PARAM 声明 k，即可在同一份推导中使用指标规则和动态分支。没有 PARAM 的文档继续使用原有普通表达式规则。参考[条件文件](符号多孔核验/conditions.md)、[推导正文](符号多孔核验/proof.md)和[符号规则说明](WRITING_STANDARD.md)。
+在条件文件第一条使用 PARAM 声明 k，即可在同一份推导中使用指标规则和动态分支。没有 PARAM 的文档继续使用原有普通表达式规则。参考[条件文件](../examples/symbolic-ports/conditions.md)、[推导正文](../examples/symbolic-ports/proof.md)和[符号规则说明](writing-standard.zh-CN.md)。
 
 ~~~sh
-fcheck check 符号多孔核验/proof.md
-fcheck check 符号多孔核验/proof.md --json
+fcheck check examples/symbolic-ports/proof.md
+fcheck check examples/symbolic-ports/proof.md --json
 python3 -B scripts/ci.py
 ~~~
 
 ## v0.6 符号 k 与分段联合核验
 
-[混合条件](混合核验/conditions.md) 和 [混合推导](混合核验/proof.md) 展示如何从带方向的局部方程开始，按不同作用域合并并求和。
+[混合条件](../examples/mixed/conditions.md) 和 [混合推导](../examples/mixed/proof.md) 展示如何从带方向的局部方程开始，按不同作用域合并并求和。
 
 ~~~sh
-fcheck check 混合核验/proof.md
-fcheck check 混合核验/proof.md --json
+fcheck check examples/mixed/proof.md
+fcheck check examples/mixed/proof.md --json
 ~~~
 
 - SPLIT 块可以写 Q,q_i。Q 是所有项共用的一个流量，q_i 表示任意一个区段的本地流量。每个轴分别检查负、零、正。9 种组合是对任取一项的检查，未假定各段流向一致。

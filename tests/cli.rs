@@ -17,11 +17,11 @@ fn version() {
 }
 
 #[test]
-fn unicode_paths() {
+fn example_paths() {
     for path in [
-        "混合核验/proof.md",
-        "符号多孔核验/proof.md",
-        "多孔核验/24孔/proof.md",
+        "examples/mixed/proof.md",
+        "examples/symbolic-ports/proof.md",
+        "examples/multi-port/ports-24/proof.md",
     ] {
         let out = cli().args(["check", path, "--json"]).output().unwrap();
         let r: Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -42,7 +42,7 @@ fn stdin_bom_crlf_and_exit_codes() {
             .args([
                 "check",
                 "-",
-                "--conditions=examples/conditions.md",
+                "--conditions=examples/basic/conditions.md",
                 "--json",
             ])
             .stdin(Stdio::piped())
@@ -64,7 +64,7 @@ fn stdin_bom_crlf_and_exit_codes() {
 #[test]
 fn input_errors() {
     for args in [
-        vec!["check", "examples/conditions.md", "--json"],
+        vec!["check", "examples/basic/conditions.md", "--json"],
         vec!["check", "examples/missing.md", "--json"],
     ] {
         let out = cli().args(args).output().unwrap();
@@ -90,4 +90,60 @@ fn grouped_chains_have_a_shared_depth_limit() {
     let p = format!("<!-- fcheck: id=A rule=ALGEBRA -->\n$$\n(x{chain}){chain}=0\n$$");
     let report = fcheck::check(c, &p);
     assert_eq!(report["status"], "RESOURCE_LIMIT");
+}
+
+#[test]
+fn unicode_paths() {
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("核验 样例-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in ["conditions.md", "proof.md"] {
+        std::fs::copy(format!("examples/basic/{name}"), folder.join(name)).unwrap();
+    }
+    let output = cli()
+        .arg("check")
+        .arg(folder.join("proof.md"))
+        .arg("--json")
+        .output()
+        .unwrap();
+    for name in ["conditions.md", "proof.md"] {
+        std::fs::remove_file(folder.join(name)).unwrap();
+    }
+    std::fs::remove_dir(folder).unwrap();
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn help_does_not_require_input_files() {
+    for args in [
+        vec!["--help"],
+        vec!["-h"],
+        vec!["check", "--help"],
+        vec!["check", "-h"],
+        vec!["version", "--help"],
+    ] {
+        let out = cli().args(&args).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("Usage") && text.contains("用法"));
+        if args[0] == "version" {
+            assert!(text.contains("fcheck version"));
+        } else {
+            for key in [
+                "--conditions",
+                "--json",
+                "conditions.md",
+                "stdin",
+                "Exit codes",
+                "退出码",
+            ] {
+                assert!(text.contains(key), "{text}");
+            }
+        }
+    }
+    for flag in ["--version", "-V"] {
+        let out = cli().arg(flag).output().unwrap();
+        assert!(out.status.success());
+        assert_eq!(out.stdout, cli().arg("version").output().unwrap().stdout);
+    }
 }

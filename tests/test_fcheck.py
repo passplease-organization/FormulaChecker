@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from fcheck import check
 
-folder = Path(__file__).parent / "examples"
+folder = Path(__file__).resolve().parents[1] / 'examples' / 'basic'
 C = (folder/"conditions.md").read_text()
 P = (folder/"proof.md").read_text()
 
