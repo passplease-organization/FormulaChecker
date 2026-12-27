@@ -40,8 +40,9 @@ fn sign() -> &'static Regex {
 }
 
 fn point(k: &Kernel, x: &str) -> bool {
-    x.strip_suffix("_i")
-        .map_or(false, |a| k.arrays.contains_key(a))
+    x.strip_suffix("_i").map_or(false, |a| {
+        k.arrays.contains_key(a) && !k.shapes.contains_key(a)
+    })
 }
 
 fn is_axis(k: &Kernel, x: &str) -> bool {
@@ -536,10 +537,12 @@ impl Dispatcher {
         // 当前项的工况不可推广为所有项同时满足的假设。
         if !points.is_empty() && rule != "SPLIT" {
             syntax(
-                bounds(get(&m, "range")).map_or(false, |(lo, _)| {
-                    points
-                        .iter()
-                        .all(|x| lo >= common.arrays[&x[..x.len() - 2]].1)
+                bounds(get(&m, "range")).map_or(false, |(lo, _, size)| {
+                    size == 'k' && {
+                        points
+                            .iter()
+                            .all(|x| lo >= common.arrays[&x[..x.len() - 2]].1)
+                    }
                 }),
                 "逐孔条件必须在有效方程族范围内使用，合并后才能求和",
             )?;
@@ -670,8 +673,19 @@ impl Dispatcher {
 
 pub(super) fn dynamic(rows: Vec<Row>, result: &mut Value, row: &mut Value) -> R<()> {
     let indexed = get(&rows[0].m, "rule") == "PARAM";
+    let mut parameter_rows = 0;
     if indexed {
-        result["parameter"] = json!("k");
+        parameter_rows = rows
+            .iter()
+            .take_while(|r| get(&r.m, "rule") == "PARAM")
+            .count();
+        let params: Vec<_> = rows
+            .iter()
+            .take(parameter_rows)
+            .flat_map(|r| r.s.split(',').map(str::trim))
+            .collect();
+        result["parameter"] = json!(params.join(","));
+        result["parameters"] = json!(params);
         result["domain"] = json!("任意正整数");
     }
     let mut dispatcher = Dispatcher {
@@ -690,8 +704,14 @@ pub(super) fn dynamic(rows: Vec<Row>, result: &mut Value, row: &mut Value) -> R<
             "标签无效或重复",
         )?;
         if indexed {
-            if let Some(range) = input.m.get("range") {
-                row["range"] = json!(range);
+            syntax(
+                i < parameter_rows || get(&input.m, "rule") != "PARAM",
+                "规模参数须在开头连续声明",
+            )?;
+            for key in ["range", "shape", "dim", "start"] {
+                if let Some(v) = input.m.get(key) {
+                    row[key] = json!(v);
+                }
             }
         }
         if let Some(when) = input.m.get("when") {

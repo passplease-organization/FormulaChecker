@@ -358,13 +358,13 @@ fn aggregate_scope_and_limits() {
         r"\sum_{i=1}^k(\sum_{i=1}^k(A_i))=0",
         r"\sum_{i=1}^k(\sum_{j=1}^k(A_j)+A_j)=0",
         r"\prod_{k=1}^k(B_k)=1",
-        r"\sum_{i=1}^k(\prod_{j=1}^k(A_i*B_j))=1",
-        r"\sum_{i=1}^k(\sum_{j=1}^i(A_j))=1",
     ] {
         let r = aggregate(&format!("Test : {formula} := by ALGEBRA"));
         assert_eq!(r["status"], "PARSE_ERROR", "{formula} {r}");
     }
     for formula in [
+        r"\sum_{i=1}^k(\prod_{j=1}^k(A_i*B_j))=1",
+        r"\sum_{i=1}^k(\sum_{j=1}^i(A_j))=1",
         r"\sum_{i=1}^k(\sum_{j=1}^k(A_i*B_i))=\sum_{i=1}^k(A_i)*\sum_{j=1}^k(B_j)",
         r"\prod_{i=1}^k(A_{i-1})=1",
     ] {
@@ -396,4 +396,90 @@ fn aggregate_rules_and_substitution() {
             "INVALID_STEP"
         );
     }
+}
+
+fn grid(p: &str) -> serde_json::Value {
+    fcheck::check_inputs(
+        (include_str!("../examples/grid/conditions.fcheck"), true),
+        (p, true),
+    )
+    .0
+}
+
+#[test]
+fn independent_axes_and_grid_boundaries() {
+    let r = grid(include_str!("../examples/grid/proof.fcheck"));
+    assert_eq!(r["status"], "VERIFIED", "{r}");
+    assert_eq!(r["parameters"], serde_json::json!(["m", "n", "k"]));
+    for formula in [
+        r"\sum_{i=1}^m(\sum_{j=1}^n(A_{j,i}))=0",
+        r"\sum_{i=1}^m(\sum_{j=1}^m(A_{i,j}))=0",
+        r"A_{0,n}=A_{0,n}",
+        r"A_{n,m}=A_{n,m}",
+        r"\sum_{i=1}^m(\sum_{j=1}^n(1))=m^2",
+        r"\sum_{i=1}^k(\sum_{j=1}^i(B_{ij}))=\sum_{i=1}^k(\sum_{j=1}^{i-1}(B_{ij}))",
+        r"\sum_{i=1}^k(\sum_{j=1}^i(B_{ij}))=\sum_{i=1}^k(\sum_{j=1}^i(B_{ji}))",
+    ] {
+        let r = grid(&format!("Test : {formula} := by ALGEBRA"));
+        assert_eq!(r["status"], "INVALID_STEP", "{formula} {r}");
+    }
+    for formula in [
+        r"\sum_{i=1}^m(\sum_{j=i}^n(1))=0",
+        r"\sum_{i=0}^m(\sum_{j=1}^{i-1}(1))=0",
+        r"\sum_{i=1}^x(1)=0",
+        r"A_m=A_m",
+    ] {
+        let r = grid(&format!("Test : {formula} := by ALGEBRA"));
+        assert_eq!(r["status"], "PARSE_ERROR", "{formula} {r}");
+    }
+}
+
+#[test]
+fn engineering_counts_products_and_units() {
+    for formula in [
+        r"\sum_{i=1}^k(\sum_{j=1}^i(1))=k*(k+1)/2",
+        r"\sum_{i=1}^m(\sum_{j=i}^m(1))=m*(m+1)/2",
+        r"\sum_{i=1}^m(i^2)=m*(m+1)*(2*m+1)/6",
+        r"\sum_{i=1}^m(\prod_{j=1}^n(P_i))=\sum_{i=1}^m(P_i^n)",
+        r"\prod_{i=1}^k(h)=h^k",
+        r"\prod_{i=1}^m(h)=h^m",
+        r"\prod_{i=1}^m(P_i)=P_m*\prod_{i=1}^{m-1}(P_i)",
+        r"\sum_{i=1}^m(P_i)=P_1+\sum_{i=2}^m(P_i)",
+        r"\sum_{i=1}^m(\sum_{j=1}^n(A_{i,j}*G_{i,j}))=\sum_{j=1}^n(\sum_{i=1}^m(A_{i,j}*G_{i,j}))",
+        r"\prod_{i=1}^m(\prod_{j=1}^i(h))=\prod_{j=1}^m(\prod_{i=j}^m(h))",
+    ] {
+        let r = grid(&format!("Test : {formula} := by ALGEBRA"));
+        assert_eq!(r["status"], "VERIFIED", "{formula} {r}");
+    }
+    for formula in [
+        r"\prod_{i=1}^m(h)=h^n",
+        r"\prod_{i=1}^m(h)=h",
+        r"\sum_{i=1}^m(\prod_{j=1}^i(h))=0",
+        r"\prod_{i=1}^m(h)+h^n=0",
+    ] {
+        let r = grid(&format!("Test : {formula} := by ALGEBRA"));
+        assert_eq!(r["status"], "INVALID_STEP", "{formula} {r}");
+        assert!(r["first_error"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("量纲"));
+    }
+}
+
+#[test]
+fn non_k_families() {
+    let c="M : m := by PARAM\nN : n := by PARAM\nX : x := by ARRAY start=1 shape=m dim=L\nL : h := by DECLARE dim=L\nF : x_i=h := by AXIOM range=1..m";
+    let run = |s: &str| fcheck::check_inputs((c, true), (s, true)).0;
+    for p in [
+        r"All : \prod_{i=1}^m(x_i)=h^m := by PROD from=F",
+        r"All : \sum_{i=1}^m(x_i)=m*h := by SUM from=F",
+        r"Last : x_m=h := by AT from=F at=m",
+    ] {
+        let r = run(p);
+        assert_eq!(r["status"], "VERIFIED", "{r}");
+    }
+    assert_ne!(
+        run("Last : x_m=h := by AT from=F at=n")["status"],
+        "VERIFIED"
+    );
 }

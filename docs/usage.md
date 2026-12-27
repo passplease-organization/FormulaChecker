@@ -50,7 +50,7 @@ Start conditions with PARAM for arbitrary positive k. Follow the [symbolic examp
 
 The [mixed example](../examples/mixed/proof.md) splits `Q,q_i`. The nine combinations describe one arbitrary local item under a global flow state. A local zero condition leaves other items untouched. Only the current index i can carry a local guard. Merge local results with `over=q_i range=1..k` before summing, extracting endpoints or checking a chain. Keep local sign factors inside sums. A global sign may be factored out.
 
-Symbolic mode permits single-letter scalars and arrays, binary and enum states, ORDER and NONZERO on one scalar. Variable denominators, dependent summation limits, piecewise differentiation, continuity and limits are unsupported.
+Symbolic mode permits single-letter scalars and arrays, binary and enum states, ORDER and NONZERO on one scalar. Variable denominators, arbitrary bound expressions, piecewise differentiation, continuity and limits are unsupported.
 
 ## Resource limits
 
@@ -110,6 +110,23 @@ Scaled : \prod_{i=1}^{k}(2*G_i)=2^k*\prod_{j=1}^{k}(G_j) := by ALGEBRA
 ~~~
 
 - Verification covers every positive integer k. Parenthesize each body. Bind distinct lowercase letters over independent ranges chosen from `0..k`, `1..k`, `2..k`, `0..k-1` and `1..k-1`. At most eight bindings may be active, counting the free family index i. Shadowed, unbound and out-of-range indices are rejected.
-- Inner sums may use outer indices. The checker can verify rectangular sum interchange, separation of factors, counts, telescoping and boundary corrections. A family may contain a sum before applying `SUM` to the whole family. Dependent limits, multiple size parameters and two-dimensional arrays remain unsupported.
-- `PROD` takes a complete family and produces an equation without range. Product terms must be dimensionless. Zero factors are allowed and are never cancelled. At k=1, `2..k` and `1..k-1` have empty sum 0 and empty product 1. Supported transformations include separating factors, extracting the first or last term and simple reindexing. Index-free scalar expressions allow `^k` or `^{k+1}`. Inner products cannot depend on outer indices.
+- Inner sums may use outer indices. The checker can verify rectangular sum interchange, separation of factors, counts, telescoping and boundary corrections. A family may contain a sum before applying `SUM` to the whole family. See v0.9 for multiple sizes and two-dimensional arrays.
+- `PROD` takes a complete family and produces an equation without range. Zero factors are allowed and are never cancelled. At k=1, `2..k` and `1..k-1` have empty sum 0 and empty product 1. Supported transformations include separating factors, extracting the first or last term and simple reindexing. Index-free scalar expressions allow `^k` or `^{k+1}`.
 - `SUBST` can apply a family inside a matching binding range. Merge local cases before applying `SUM` or `PROD` across the family. Identities beyond the supported normalization rules are rejected.
+
+## v0.9 Independent sizes, two-dimensional arrays and variable bounds
+
+Use `m,n` for m branches with n sensors per branch and verify totals by row or column. The checker also handles triangular sums, products that reference outer indices and products whose dimensions vary with size. Run `fcheck check examples/grid/proof.fcheck --no-export` with the [conditions](../examples/grid/conditions.fcheck) and [derivation](../examples/grid/proof.fcheck).
+
+~~~text
+Total : \sum_{i=1}^{m}(P_i)=\sum_{j=1}^{n}(\sum_{i=1}^{m}(A_{i,j})) := by SUM from=Branch
+Triangle : \sum_{i=1}^{k}(\sum_{j=1}^{i}(B_{i,j}))=\sum_{j=1}^{k}(\sum_{i=j}^{k}(B_{i,j})) := by ALGEBRA
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{i-1}(1))=k*(k-1)/2 := by ALGEBRA
+Scale : \prod_{j=1}^{n}(h)=h^n := by ALGEBRA
+~~~
+
+- Declare independent positive integers with `Sizes : m,n,k := by PARAM` or consecutive PARAM statements at the beginning of the conditions. Use distinct lowercase letters. Reserve i for the free family index. JSON includes a `parameters` list and a comma-separated `parameter` string.
+- `Samples : A := by ARRAY shape=m,n start=1 dim=1` declares m rows and n columns. Both axes share start (0 or 1). Use `A_{i,j}` or `A_{ij}`. Use `shape=m` for a vector. Omitting shape requires a declared k. Each axis is checked separately without assuming equality or order between sizes.
+- Families have one free index. With `range=1..m`, sum over columns inside the equation and apply SUM to the rows. AT accepts 0, 1 or the family size when in range. CHAIN, neighbor offsets, descending binary arrays and local per-item branches remain specific to the original k sequences.
+- Sums and products may end at an outer index or one less (`1..i`, `1..i-1`), or start at an outer index with the same size (`i..k`). Arbitrary bound expressions are unsupported. Empty ranges are allowed. Negative term counts are rejected. Interchange must preserve the index pairs and diagonal. Counts, linear and quadratic index sums and selected rectangular and triangular interchanges are supported.
+- Products add the dimension exponents of all factors. For a length h, both `\prod_{j=1}^{n}(h)` and `h^n` have dimension length to the power n. Adding `h^m` requires matching dimensions. Summands must have dimensions independent of the summation index. Declared sizes are valid exponents. General symbolic powers are unsupported.

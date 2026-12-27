@@ -11,7 +11,9 @@ impl E {
     fn depth(&self) -> usize {
         match self {
             Bin(_, a, b) => 1 + a.depth().max(b.depth()),
-            F(_, a) | Pow(a, _) | Sum(_, _, a) | Product(_, _, a) => 1 + a.depth(),
+            F(_, a) | Pow(a, _) | Sum(_, _, a) | Product(_, _, a) | Fold(_, _, _, a) => {
+                1 + a.depth()
+            }
             _ => 0,
         }
     }
@@ -33,6 +35,7 @@ impl E {
             Bin(op, x, y) => bin(*op, f(x), f(y)),
             Pow(x, p) => Pow(Box::new(f(x)), *p),
             F(t, x) => F(t.clone(), Box::new(f(x))),
+            Fold(p, i, b, x) => Fold(*p, *i, *b, Box::new(f(x))),
             Sum(b, i, x) => Sum(*b, *i, Box::new(f(x))),
             Product(b, i, x) => Product(*b, *i, Box::new(f(x))),
             _ => self.clone(),
@@ -42,7 +45,9 @@ impl E {
         f(self)
             && match self {
                 Bin(_, x, y) => x.all(f) && y.all(f),
-                Pow(x, _) | F(_, x) | Sum(_, _, x) | Product(_, _, x) => x.all(f),
+                Pow(x, _) | F(_, x) | Sum(_, _, x) | Product(_, _, x) | Fold(_, _, _, x) => {
+                    x.all(f)
+                }
                 _ => true,
             }
     }
@@ -140,10 +145,10 @@ impl Parser<'_> {
                 let p = self.take()?;
                 // k is positive only in PARAM mode. Treat a fixed scalar power
                 // as repeated multiplication with no free array index.
-                if p == "k" && self.k.symbols.get("k").map(|v| v.1.as_str()) == Some("parameter") {
+                if self.k.symbols.get(&p).map(|v| v.1.as_str()) == Some("parameter") {
                     syntax(
-                        a.all(|t| !matches!(t, Item(..) | Sum(..) | Product(..))),
-                        "k 次幂仅支持无指标的标量底数",
+                        a.all(|t| !matches!(t, Sum(..) | Product(..) | Fold(..))),
+                        "规模参数次幂暂不支持以求和或连乘为底数",
                     )?;
                     let lo = if braces && self.peek() == "+" {
                         self.take()?;
@@ -156,7 +161,12 @@ impl Parser<'_> {
                         self.expect("}")?;
                     }
                     syntax(self.peek() != "^", "连续幂必须加括号")?;
-                    a = Product((lo, 0), 'P', Box::new(a));
+                    a = aggregate(
+                        true,
+                        'P',
+                        family_span((lo, 0, p.chars().next().unwrap())),
+                        a,
+                    );
                     continue;
                 }
                 let exp = p.parse::<u32>().unwrap_or(33);
@@ -264,6 +274,9 @@ impl Kernel {
     pub(super) fn dim(&self, a: &E, fresh: Option<&str>) -> R<Dim> {
         Ok(match a {
             N(_) => ZERO,
+            Index(_) => ZERO,
+            Cell(x, _) => self.arrays[x].0,
+            Fold(_, _, _, _) => return Err(("PARSE_ERROR", "复合量纲需用符号模式".into())),
             Item(x, ..) => {
                 if x.starts_with('@') {
                     ZERO

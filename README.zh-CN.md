@@ -14,30 +14,30 @@
 
 ## Linux 安装
 
-在 **Releases** 下载与 CPU 匹配的文件和 `SHA256SUMS`。在下载目录运行 `sha256sum --ignore-missing -c SHA256SUMS`，确认目标文件校验通过。下表以 0.8.0 为例，请按实际程序版本替换。
+在 **Releases** 下载与 CPU 匹配的文件和 `SHA256SUMS`。在下载目录运行 `sha256sum --ignore-missing -c SHA256SUMS`，确认目标文件校验通过。下表以 0.9.0 为例，请按实际程序版本替换。
 
 | `uname -m` | Debian / Ubuntu | 便携版 |
 |---|---|---|
-| x86_64（Intel 或 AMD） | `fcheck_0.8.0_amd64.deb` | `fcheck-0.8.0-amd64.AppImage` |
-| aarch64（64 位 ARM） | `fcheck_0.8.0_arm64.deb` | `fcheck-0.8.0-arm64.AppImage` |
+| x86_64（Intel 或 AMD） | `fcheck_0.9.0_amd64.deb` | `fcheck-0.9.0-amd64.AppImage` |
+| aarch64（64 位 ARM） | `fcheck_0.9.0_arm64.deb` | `fcheck-0.9.0-arm64.AppImage` |
 
 选择一种方式即可。以下命令以 amd64 为例，64 位 ARM 请把文件名中的 amd64 改为 arm64。
 
 **Debian / Ubuntu**
 
 ~~~sh
-sudo apt install ./fcheck_0.8.0_amd64.deb
+sudo apt install ./fcheck_0.9.0_amd64.deb
 fcheck --help
 ~~~
 
 **AppImage**
 
 ~~~sh
-chmod +x fcheck-0.8.0-amd64.AppImage
-./fcheck-0.8.0-amd64.AppImage --help
+chmod +x fcheck-0.9.0-amd64.AppImage
+./fcheck-0.9.0-amd64.AppImage --help
 ~~~
 
-没有 FUSE 时可用 `./fcheck-0.8.0-amd64.AppImage --appimage-extract-and-run --help`。这是命令行工具，请在终端中运行。使用 `fcheck check --help` 查看核验选项，使用 `fcheck --version` 查看版本。
+没有 FUSE 时可用 `./fcheck-0.9.0-amd64.AppImage --appimage-extract-and-run --help`。这是命令行工具，请在终端中运行。使用 `fcheck check --help` 查看核验选项，使用 `fcheck --version` 查看版本。
 
 ## 两分钟试用
 
@@ -64,6 +64,10 @@ Rust 项目也可调用库函数 `fcheck::check(conditions, proof)`。两个参�
 运行 `fcheck check` 时，程序从当前目录逐级向上查找最近的推导文件（同目录优先 `proof.fcheck`，其次 `proof.md`）。只给文件名（如 `draft.md`）时也按此顺序查找。程序从推导文件所在目录逐级向上查找同格式的 `conditions.fcheck` 或 `conditions.md`，从标准输入（`-`）读取推导时则从当前目录开始。带目录的推导路径（如 `./proof.md`）和 `--conditions FILE` 指定的文件均按原路径读取。中文报告显示首个失败步骤，JSON 适合交给 AI 修订。退出码 0 表示接受，1 表示未通过，2 表示输入或命令错误。
 
 使用 `--audit` 查看直接引用和重复前提，`--baseline FILE` 比对已审阅的条件副本。运行 `fcheck check examples/mixed/proof.md --html > report.html` 生成可双向跳转的离线报告。
+
+## v0.9 多规模参数、二维数组和可变范围
+
+用 `m,n` 描述 m 条支路、每条 n 个测点，按行或按列汇总。也可核验三角形求和、内层引用外层指标的连乘，以及量纲随规模变化的乘积。运行 `fcheck check examples/grid/proof.fcheck --no-export` 查看[条件](examples/grid/conditions.fcheck)与[推导](examples/grid/proof.fcheck)。
 
 ## v0.8 连乘与多重求和
 
@@ -122,7 +126,7 @@ bash scripts/package-linux.sh arm64
 docker build -t fcheck:local .
 docker run --rm --network none -v "$PWD:/data:ro" fcheck:local check /data/examples/basic/proof.md
 
-IMAGE=ghcr.io/owner/repository:0.8.0
+IMAGE=ghcr.io/owner/repository:0.9.0
 docker pull "$IMAGE"
 docker run --rm --network none -v "$PWD:/data:ro" "$IMAGE" check /data/examples/mixed/proof.md --json
 ~~~
@@ -141,8 +145,8 @@ python3 -B scripts/package.py
 - 先编译并运行 Rust 测试，再自动发现项目中的 `test_*.py`，以及任意深度的 conditions.md 与 proof.md 同目录组合。前者按 unittest 运行，后者默认必须通过。负例可放在同一目录，命名为 `reject_*.md`，预期为 INVALID_STEP 或 MISSING_CONDITION 且退出码为 1，或 `invalid_*.md`，预期退出码 2。未配对的用例、意外退出码、异常终止和未发现测试都会让流程失败。
 - 新测试建议放在 tests/ 下，源码包会携带该目录中的 .rs、.py 和 .md 文件。源码包位于 dist/，含 Rust 源码、Cargo 清单与锁文件、文档、示例、现有回归测试、构建脚本、Dockerfile 与 .github。打包使用明确的文件清单，不收录本地报告、凭据或上级目录。仅打包可分发的内容，公开前请自行确认示例的授权与脱敏。
 - 把源码包解压后的内容作为新仓库根目录，确保 .github 与 Cargo.toml 同级。推送和 PR 会触发[主工作流](.github/workflows/build.yml)和[独立 macOS 测试](.github/workflows/macos.yml)，也可分别手动运行。Linux、Windows 和两种 Linux 架构安装包检查通过后，主工作流会复测解压后的源码包、构建并试运行镜像，无需等待 macOS。
-- **macOS 下载与重试**　独立测试通过后，macOS 作业向对应 Release 补传程序和单独的 `.tar.gz.sha256` 文件。Apple Silicon 可执行 `shasum -a 256 -c fcheck-0.8.0-aarch64-apple-darwin.tar.gz.sha256` 校验。若未分配到机器，打开 **Actions → macOS tests and archive → Run workflow**，选中版本标签并切换运行镜像。默认使用 `macos-15`，也可选 `macos-26`（均为 Apple Silicon）或 `macos-15-intel`（Intel）。选择分支时仅生成 Actions 构建产物。若仅补传作业超时，主发布完成后单独重试该作业即可。如需避免 macOS 排队阻塞合并，请勿将其设为分支保护的必需检查。
-- **版本来源**　工作流从 `fcheck version` 读取程序版本，用于发布标题、安装包、源码包和镜像。Git 标签只定位源码和发布页。例如标签为 `v1.0`、程序版本为 `0.8.0` 时，标题为 `fcheck 0.8.0`，无需重命名标签。
+- **macOS 下载与重试**　独立测试通过后，macOS 作业向对应 Release 补传程序和单独的 `.tar.gz.sha256` 文件。Apple Silicon 可执行 `shasum -a 256 -c fcheck-0.9.0-aarch64-apple-darwin.tar.gz.sha256` 校验。若未分配到机器，打开 **Actions → macOS tests and archive → Run workflow**，选中版本标签并切换运行镜像。默认使用 `macos-15`，也可选 `macos-26`（均为 Apple Silicon）或 `macos-15-intel`（Intel）。选择分支时仅生成 Actions 构建产物。若仅补传作业超时，主发布完成后单独重试该作业即可。如需避免 macOS 排队阻塞合并，请勿将其设为分支保护的必需检查。
+- **版本来源**　工作流从 `fcheck version` 读取程序版本，用于发布标题、安装包、源码包和镜像。Git 标签只定位源码和发布页。例如标签为 `v1.0`、程序版本为 `0.9.0` 时，标题为 `fcheck 0.9.0`，无需重命名标签。
 - **自动维护**　在 **Releases → Draft a new release** 发布后，工作流会更新标题和双语说明，加入 GitHub 自动生成的变更记录、构建提交、下载清单与校验方法。自动区块以外的手写正文和其他附件会保留。重跑会补齐缺失的文件，更新内容有变化的同名构建产物，最后上传 `SHA256SUMS`。草稿和预发布状态保持不变。
 - **补传已有发布**　旧事件不会自动重放。在 **Actions → Test and release → Run workflow** 选默认分支，`release_tag` 填已有标签（例如 `v1.0` 或 `test`），留空仅测试。macOS 在独立工作流中按同样方式补传。上传前会核对标签仍指向已测试的提交。
 - **发布权限**　推送任意标签会启动发布，若页面不存在则自动创建。请限制标签推送权限。只有标签推送会向 GHCR 发布程序版本号和 `sha-<提交号>` 两个镜像标签，不更新 `latest`。同一程序版本重复发布可能更新同名镜像。PR 和普通分支推送只执行检查，不发布。

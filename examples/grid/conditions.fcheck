@@ -1,0 +1,8 @@
+-- m 条支路，每条有 n 个测点。k 为独立的级数。
+Sizes : m,n,k := by PARAM
+Samples : A := by ARRAY start=1 shape=m,n dim=ML^-1T^-2
+Totals : P := by ARRAY start=1 shape=m dim=ML^-1T^-2
+Branch : P_i=\sum_{j=1}^{n}(A_{i,j}) := by AXIOM range=1..m
+Coupling : B := by ARRAY start=1 shape=k,k dim=1
+Height : h := by DECLARE dim=L
+Gains : G := by ARRAY start=1 shape=m,n dim=1

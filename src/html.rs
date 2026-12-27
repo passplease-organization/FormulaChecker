@@ -83,7 +83,7 @@ article:target{{background:#fff2c9}}aside{{border-color:#b44825}}a{{color:#075b9
             field(step, "file"),
             step["line"]
         );
-        for key in ["range", "when", "factor"] {
+        for key in ["range", "when", "factor", "shape", "start", "dim"] {
             if step.get(key).is_some() {
                 println!(" <small>{key}={}</small>", field(step, key));
             }

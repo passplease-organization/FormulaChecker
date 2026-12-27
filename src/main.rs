@@ -324,8 +324,10 @@ fn run() -> Result<u8, String> {
             } else {
                 String::new()
             };
-            if let Some(factor) = x["factor"].as_str() {
-                counts.push_str(&format!(" [factor={factor}]"));
+            for key in ["factor", "range", "shape", "start", "dim"] {
+                if let Some(value) = x[key].as_str() {
+                    counts.push_str(&format!(" [{key}={value}]"))
+                }
             }
             println!(
                 "{} 第{}行 {} {}{} 通过  {}",
@@ -363,6 +365,8 @@ fn run() -> Result<u8, String> {
                     .map_or(false, |step| step["rule"] == "CASE")
                 {
                     "末步仅在所列 CASE 条件下通过"
+                } else if r.get("parameter").is_some() && r["parameter"] != "k" {
+                    "符号核验通过，所列规模参数均为任意正整数"
                 } else if r.get("parameter").is_some() {
                     "符号核验通过，k 为任意正整数"
                 } else {

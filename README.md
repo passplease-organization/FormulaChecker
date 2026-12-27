@@ -10,30 +10,30 @@ fcheck checks engineering derivations one step at a time. It reads assumptions f
 
 ## Linux installation
 
-Download a package and `SHA256SUMS` from **Releases**. Run `sha256sum --ignore-missing -c SHA256SUMS` in the download directory and check the result for your file. Replace 0.8.0 with the published version.
+Download a package and `SHA256SUMS` from **Releases**. Run `sha256sum --ignore-missing -c SHA256SUMS` in the download directory and check the result for your file. Replace 0.9.0 with the published version.
 
 | `uname -m` | Debian / Ubuntu | Portable |
 |---|---|---|
-| x86_64 (Intel or AMD) | `fcheck_0.8.0_amd64.deb` | `fcheck-0.8.0-amd64.AppImage` |
-| aarch64 (64-bit ARM) | `fcheck_0.8.0_arm64.deb` | `fcheck-0.8.0-arm64.AppImage` |
+| x86_64 (Intel or AMD) | `fcheck_0.9.0_amd64.deb` | `fcheck-0.9.0-amd64.AppImage` |
+| aarch64 (64-bit ARM) | `fcheck_0.9.0_arm64.deb` | `fcheck-0.9.0-arm64.AppImage` |
 
 Pick one of the following methods. These examples use amd64. On 64-bit ARM replace amd64 with arm64 in the filenames.
 
 **Debian / Ubuntu**
 
 ~~~sh
-sudo apt install ./fcheck_0.8.0_amd64.deb
+sudo apt install ./fcheck_0.9.0_amd64.deb
 fcheck --help
 ~~~
 
 **AppImage**
 
 ~~~sh
-chmod +x fcheck-0.8.0-amd64.AppImage
-./fcheck-0.8.0-amd64.AppImage --help
+chmod +x fcheck-0.9.0-amd64.AppImage
+./fcheck-0.9.0-amd64.AppImage --help
 ~~~
 
-Without FUSE, use `./fcheck-0.8.0-amd64.AppImage --appimage-extract-and-run --help`. Run this CLI tool in a terminal. Use `fcheck check --help` for verification options and `fcheck --version` for the version.
+Without FUSE, use `./fcheck-0.9.0-amd64.AppImage --appimage-extract-and-run --help`. Run this CLI tool in a terminal. Use `fcheck check --help` for verification options and `fcheck --version` for the version.
 
 ## Quick start
 
@@ -56,6 +56,10 @@ cargo run --release --locked -- check examples/mixed/proof.md --json
 Run `fcheck check` to find the nearest proof (prefer `proof.fcheck` over `proof.md` in the same directory) in the current directory or its parents. A bare filename such as `draft.md` follows the same search. fcheck looks for the nearest matching `conditions.fcheck` or `conditions.md` starting in the proof’s directory, or the current directory for standard input (`-`). A proof path such as `./proof.md` and any `--conditions FILE` are used exactly as given. Exit code `0` means verified, `1` means verification failed and `2` indicates an input or command error. Rust callers can use `fcheck::check(conditions, proof)` with two Markdown strings to obtain a `serde_json::Value`.
 
 Use `--audit` to inspect explicit references and duplicate premises, and `--baseline FILE` to compare against reviewed conditions. Run `fcheck check examples/mixed/proof.md --html > report.html` for a linked offline report.
+
+## v0.9 Independent sizes, two-dimensional arrays and variable bounds
+
+Use `m,n` for m branches with n sensors per branch and verify totals by row or column. The checker also handles triangular sums, products that reference outer indices and products whose dimensions vary with size. Run `fcheck check examples/grid/proof.fcheck --no-export` with the [conditions](examples/grid/conditions.fcheck) and [derivation](examples/grid/proof.fcheck).
 
 ## v0.8 Products and multiple sums
 
@@ -133,13 +137,13 @@ docker build -t fcheck:local .
 docker run --rm --network none -v "$PWD:/data:ro" fcheck:local check /data/examples/basic/proof.md
 ~~~
 
-The container runs as an unprivileged user and needs read access to the mounted files. For published images use `ghcr.io/owner/repository:0.8.0` with your lowercase repository path and a published version. Private packages require GHCR authentication.
+The container runs as an unprivileged user and needs read access to the mounted files. For published images use `ghcr.io/owner/repository:0.9.0` with your lowercase repository path and a published version. Private packages require GHCR authentication.
 
 After Linux and Windows tests and both Linux package checks pass, Linux retests the extracted source archive and builds and smoke-tests the container. The main workflow never waits for a macOS runner.
 
-**macOS downloads.** The independent workflow adds a tested macOS archive and its own `.tar.gz.sha256` file to the matching release. Use `shasum -a 256 -c fcheck-0.8.0-aarch64-apple-darwin.tar.gz.sha256` for Apple Silicon. If a hosted runner is unavailable, open **Actions → macOS tests and archive → Run workflow**, select the version tag and try another runner. The default is `macos-15` (Apple Silicon). Choose `macos-26` for another Apple Silicon image or `macos-15-intel` for an Intel build. Branch runs only produce Actions artifacts. If only the attachment step timed out, retry that job after the main release completes. Keep macOS checks optional in branch protection if runner availability should not block merges.
+**macOS downloads.** The independent workflow adds a tested macOS archive and its own `.tar.gz.sha256` file to the matching release. Use `shasum -a 256 -c fcheck-0.9.0-aarch64-apple-darwin.tar.gz.sha256` for Apple Silicon. If a hosted runner is unavailable, open **Actions → macOS tests and archive → Run workflow**, select the version tag and try another runner. The default is `macos-15` (Apple Silicon). Choose `macos-26` for another Apple Silicon image or `macos-15-intel` for an Intel build. Branch runs only produce Actions artifacts. If only the attachment step timed out, retry that job after the main release completes. Keep macOS checks optional in branch protection if runner availability should not block merges.
 
-- **Version source.** The workflow reads `fcheck version` for the release title, packages, source archive and image. The Git tag identifies the source commit and release page. For example, a tag called `v1.0` pointing to program version `0.8.0` produces a release titled `fcheck 0.8.0`.
+- **Version source.** The workflow reads `fcheck version` for the release title, packages, source archive and image. The Git tag identifies the source commit and release page. For example, a tag called `v1.0` pointing to program version `0.9.0` produces a release titled `fcheck 0.9.0`.
 - **Automatic updates.** Publishing a GitHub Release updates its title and a bilingual section containing GitHub-generated changes, the build commit, downloads and checksum instructions. Text outside that section and unrelated attachments are preserved. Reruns fill missing assets, replace changed build outputs with matching names and upload `SHA256SUMS` last. Drafts are skipped and prerelease status is preserved.
 - **Backfill.** Previous events do not replay automatically. Under **Actions → Test and release → Run workflow**, select the default branch and enter the existing tag, such as `v1.0` or `test`, in `release_tag`. Leave it blank for tests only. Repeat in the independent macOS workflow for Mac downloads. The tag must still point to the tested commit at upload time.
 - **Publication rights.** Any tag push starts publication and creates a missing release. Restrict tag creation to trusted maintainers. Only tag pushes publish GHCR images under the program version and `sha-<commit>`, leaving `latest` unchanged. Reusing a program version may update that image. PRs and branch pushes run checks only.

@@ -1,0 +1,11 @@
+-- 按支路求和与按测点求和得到相同的总量。
+Total : \sum_{i=1}^{m}(P_i)=\sum_{j=1}^{n}(\sum_{i=1}^{m}(A_{i,j})) := by SUM from=Branch
+Last : P_m=\sum_{j=1}^{n}(A_{m,j}) := by AT from=Branch at=m
+Count : \sum_{i=1}^{m}(\sum_{j=1}^{n}(1))=m*n := by ALGEBRA
+-- 含对角线的下三角，按行或按列遍历。
+Triangle : \sum_{i=1}^{k}(\sum_{j=1}^{i}(B_{i,j}))=\sum_{j=1}^{k}(\sum_{i=j}^{k}(B_{i,j})) := by ALGEBRA
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{i-1}(1))=k*(k-1)/2 := by ALGEBRA
+-- 逐支路连乘允许内层引用当前支路。
+GainsTotal : \prod_{i=1}^{m}(\prod_{j=1}^{n}(G_{i,j}))=\prod_{j=1}^{n}(\prod_{i=1}^{m}(G_{i,j})) := by ALGEBRA
+-- 各项量纲为长度，连乘结果的长度指数随规模变化。
+Scale : \prod_{j=1}^{n}(h)=h^n := by ALGEBRA

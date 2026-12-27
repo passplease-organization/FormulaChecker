@@ -48,6 +48,9 @@ enum E {
     F(String, Box<E>),
     Bin(char, Box<E>, Box<E>),
     Pow(Box<E>, u32),
+    Index(char),
+    Cell(String, Vec<char>),
+    Fold(bool, char, Span, Box<E>),
     Item(String, char, i32),
     Sum(Bounds, char, Box<E>),
     Product(Bounds, char, Box<E>),
@@ -60,10 +63,11 @@ fn bin(op: char, a: E, b: E) -> E {
     E::Bin(op, Box::new(a), Box::new(b))
 }
 type Poly = Map<Vec<E>, Q>;
-type Eqn = (E, E, Option<Bounds>);
+type Eqn = (E, E, Option<Family>);
 #[derive(Default, Clone)]
 struct Kernel {
     symbols: Map<String, (Dim, String, Dim)>,
+    shapes: Map<String, Vec<char>>,
     arrays: Map<String, (Dim, i32)>,
     descending: Set<String>,
     state: State,
@@ -76,6 +80,8 @@ struct Kernel {
 }
 mod algebra;
 use algebra::*;
+mod axes;
+use axes::*;
 mod indexed;
 use indexed::*;
 mod branches;
