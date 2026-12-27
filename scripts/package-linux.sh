@@ -36,6 +36,7 @@ export TMPDIR="$work"
 # Debian package / Debian 安装包
 deb="fcheck_${version}_${arch}.deb"
 mkdir -p "$work/pkg/DEBIAN"
+install -Dm644 LICENSE "$work/pkg/usr/share/doc/fcheck/copyright"
 install -Dm755 "$bin" "$work/pkg/usr/bin/fcheck"
 cat > "$work/pkg/DEBIAN/control" <<CONTROL
 Package: fcheck
@@ -65,6 +66,7 @@ echo "$digest  $runtime" | sha256sum -c -
 app="fcheck-$version-$arch.AppImage"
 dir="$work/fcheck.AppDir"
 install -Dm755 "$bin" "$dir/usr/bin/fcheck"
+install -Dm644 LICENSE "$dir/usr/share/doc/fcheck/copyright"
 ln -s usr/bin/fcheck "$dir/AppRun"
 cat > "$dir/fcheck.desktop" <<DESKTOP
 [Desktop Entry]
@@ -90,6 +92,9 @@ chmod 755 "$work/$app"
 
 # Exercise both package payloads without root or FUSE. / 无需 root 或 FUSE。
 (cd "$work" && "${runner[@]}" "./$app" --appimage-extract >/dev/null)
+for root in "$work/deb" "$work/squashfs-root"; do
+  cmp LICENSE "$root/usr/share/doc/fcheck/copyright"
+done
 for exe in "$work/deb/usr/bin/fcheck" "$work/squashfs-root/AppRun"; do
   cmp "$bin" "$exe"
   test "$("${runner[@]}" "$exe" --version)" = "fcheck $version"

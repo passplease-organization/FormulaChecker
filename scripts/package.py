@@ -7,10 +7,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXED = (
-    "fcheck.py", "Cargo.toml", "Cargo.lock", "scripts/install-rust.sh", "Dockerfile", ".dockerignore", ".gitignore",
+    "LICENSE", "fcheck.py", "Cargo.toml", "Cargo.lock", "scripts/install-rust.sh", "Dockerfile", ".dockerignore", ".gitignore",
     "README.md", "README.zh-CN.md", "AGENTS.md", "docs/design.md", "docs/writing-standard.md", "docs/usage.md",
     "scripts/package-linux.sh", "scripts/install-linux-tools.sh",
-    "scripts/ci.py", "scripts/package.py", ".github/workflows/build.yml",
+    "scripts/ci.py", "scripts/package.py", ".github/workflows/build.yml", ".github/workflows/macos.yml",
     ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/enhancement.yml",
     ".github/ISSUE_TEMPLATE/config.yml", ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/ISSUE_TEMPLATE/bug.zh-CN.yml", ".github/ISSUE_TEMPLATE/enhancement.zh-CN.yml",

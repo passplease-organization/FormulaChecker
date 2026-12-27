@@ -1,6 +1,6 @@
 # fcheck · 工程公式推导核验器
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [项目许可](LICENSE) · [上游 MITNC](https://github.com/the-shop/mitnc)
 
 > **本项目由 AI 开发，主要维护 Linux 版本。**
 >
@@ -41,7 +41,7 @@ chmod +x fcheck-0.6.0-amd64.AppImage
 
 ## 两分钟试用
 
-从仓库首页的 **Releases** 下载与操作系统、CPU 架构匹配的压缩包，按 `SHA256SUMS` 校验并解压。将程序所在目录加入 PATH 后，执行 `fcheck version` 即可查看版本。
+从仓库首页的 **Releases** 下载与操作系统、CPU 架构匹配的压缩包，按 `SHA256SUMS` 校验并解压（macOS 使用同名的 `.sha256` 文件）。将程序所在目录加入 PATH 后，执行 `fcheck version` 即可查看版本。
 
 从源码构建时，请在 Windows、macOS 或 Linux 上安装稳定版 Rust 和 Cargo。在项目根目录运行以下命令。首次构建需要下载 Cargo.lock 锁定的依赖。
 
@@ -118,10 +118,23 @@ python3 -B scripts/package.py
 
 - 先编译并运行 Rust 测试，再自动发现项目中的 `test_*.py`，以及任意深度的 conditions.md 与 proof.md 同目录组合。前者按 unittest 运行，后者默认必须通过。负例可放在同一目录，命名为 `reject_*.md`，预期为 INVALID_STEP 或 MISSING_CONDITION 且退出码为 1，或 `invalid_*.md`，预期退出码 2。未配对的用例、意外退出码、异常终止和未发现测试都会让流程失败。
 - 新测试建议放在 tests/ 下，源码包会携带该目录中的 .rs、.py 和 .md 文件。源码包位于 dist/，含 Rust 源码、Cargo 清单与锁文件、文档、示例、现有回归测试、构建脚本、Dockerfile 与 .github。打包使用明确的文件清单，不收录本地报告、凭据或上级目录。仅打包可分发的内容，公开前请自行确认示例的授权与脱敏。
-- 把源码包解压后的内容作为新仓库根目录，确保 .github 与 Cargo.toml 同级。推送、PR 和手动触发都会启动[三平台测试](.github/workflows/build.yml)。三个平台全部通过后，Linux 作业会校验解压后的源码包并构建、试运行镜像。三平台的可执行文件、源码 ZIP 与 SHA-256 文件可从对应的 Actions 作业下载。
-- 只有推送与 Cargo 版本一致的受信任标签（例如 `v0.6.0`）且上述验证通过后，才会自动创建 GitHub Release，附上三平台程序压缩包、四个 Linux 安装包、源码 ZIP 和 `SHA256SUMS`。独立作业将已测试的镜像发布到 GHCR，标签为版本号及 `sha-<提交号>`，不覆盖 `latest`。Release 作业使用 `contents: write`，镜像发布作业使用 `packages: write`。
+- 把源码包解压后的内容作为新仓库根目录，确保 .github 与 Cargo.toml 同级。推送和 PR 会触发[主工作流](.github/workflows/build.yml)和[独立 macOS 测试](.github/workflows/macos.yml)，也可分别手动运行。Linux、Windows 和两种 Linux 架构安装包检查通过后，主工作流会复测解压后的源码包、构建并试运行镜像，无需等待 macOS。
+- **macOS 下载与重试**　独立测试通过后，macOS 作业向对应 Release 补传程序和单独的 `.tar.gz.sha256` 文件。Apple Silicon 可执行 `shasum -a 256 -c fcheck-aarch64-apple-darwin.tar.gz.sha256` 校验。若未分配到机器，打开 **Actions → macOS tests and archive → Run workflow**，选中版本标签并切换运行镜像。默认使用 `macos-15`，也可选 `macos-26`（均为 Apple Silicon）或 `macos-15-intel`（Intel）。选择分支时仅生成 Actions 构建产物。若仅补传作业超时，主发布完成后单独重试该作业即可。如需避免 macOS 排队阻塞合并，请勿将其设为分支保护的必需检查。
+- **网页发布**　在 **Releases → Draft a new release** 选择与 Cargo 版本一致的标签（例如 `v0.6.0`），点击 **Publish release**。工作流验证标签对应的提交后，为已有 Release 上传 Linux 和 Windows 程序、四个 Linux 安装包、源码 ZIP 和 `SHA256SUMS`，保留标题与说明。保存草稿不会触发上传。
+- **补传附件**　旧 Release 不会自动重放发布事件。打开 **Actions → Test and release → Run workflow**，选择默认分支，在 `release_tag` 填入已有的版本标签。留空仅测试。若附件齐全会跳过，若已有部分同名附件会停止，避免混用两次构建的文件。
+- **推送标签**　推送与 Cargo 版本一致的受信任标签时，工作流会自动创建缺失的 Release。只有版本标签推送会将镜像发布到 GHCR，标签为版本号及 `sha-<提交号>`，不覆盖 `latest`。Release 作业使用 `contents: write`，镜像发布作业使用 `packages: write`。
 - 用户输入、生成的日志和无关文档不应提交。反馈问题时请通过 GitHub Issues 选择对应表单。
 
 ## 文档
 
 [网页版 AI 写作规范](docs/writing-standard.zh-CN.md) · [命令与规则参考](docs/usage.zh-CN.md) · [设计宗旨](docs/design.zh-CN.md) · [开发协作约定](AGENTS.md)
+
+## 许可证
+
+本项目采用 [fcheck 源码可用许可证 1.0](LICENSE)（`LicenseRef-Fcheck-1.0`），基于 [MITNC-1.0](https://github.com/the-shop/mitnc/tree/v1.0) 修改。第 2 条的限制包括以下情形。
+
+- Anthropic 及其直接、间接和最终母公司均不得使用本项目。
+- 目前为 Anthropic 工作的任何人，即使以个人身份、在工作时间外或使用个人设备，也不得使用本项目。
+- 禁止使用任何在相关任务中调用 Claude 系列模型的代理工具下载、分发或使用本项目的源码、二进制文件或文档。限制覆盖第三方工具、API、模型路由、混合模型工作流和子代理，不限于 Claude Code。工具仅支持 Claude、但该任务未使用 Claude 时，不触发这一代理限制。
+
+分发时须附带完整许可证。以上为摘要，具体以[英文许可正文](LICENSE)为准。第三方依赖保留各自的许可证。

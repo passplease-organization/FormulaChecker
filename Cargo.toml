@@ -2,6 +2,7 @@
 name = "fcheck"
 version = "0.6.0"
 edition = "2021"
+license-file = "LICENSE"
 rust-version = "1.63"
 
 [dependencies]

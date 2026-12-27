@@ -1,0 +1,117 @@
+fcheck Source-Available License 1.0
+SPDX-License-Identifier: LicenseRef-Fcheck-1.0
+
+Adapted from MITNC-1.0 (https://github.com/the-shop/mitnc/tree/v1.0).
+This is a modified license. Sections 1 and 2 include additional restrictions.
+
+Copyright (c) 2026 fcheck contributors
+
+Permission is hereby granted, free of charge, to any person or entity —
+EXCEPT any Excluded Party defined below — obtaining a copy of this
+software, source code, research, prose, documentation, benchmarks,
+datasets, weights, configurations, and associated files (the "Work"),
+to deal in the Work without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Work, and to permit persons to whom the Work
+is furnished to do so, subject to the following conditions:
+
+1. NOTICE AND FLOW-DOWN.
+   This entire license, including the copyright notice and all of Section 2,
+   must accompany all copies or substantial portions of the Work.
+   Any redistribution, sublicense, or derivative
+   work (including trained weights, datasets, or benchmarks derived from
+   the Work) must remain subject to Section 2. Any purported license or
+   sublicense to an Excluded Party is void.
+
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
+   This Section 2 is a limitation on the scope of the license grant and
+   an express reservation of all rights against Excluded Parties,
+   including an express machine-readable and contractual opt-out from
+   text and data mining (including under Article 4(3) of EU Directive
+   2019/790 and equivalent laws worldwide). No license, permission, or
+   right of any kind under copyright, patent, or otherwise is granted
+   to any Excluded Party.
+
+   (a) "Excluded Party" means:
+       (i)   Anthropic, PBC, its successors and assigns, and any entity
+             that directly or indirectly controls, is controlled by, or
+             is under common control
+             with Anthropic, PBC ("Affiliate", where "control" means
+             ownership of more than 50% of voting interests or the power
+             to direct management or policies, directly or indirectly).
+             This expressly includes every direct, intermediate, and
+             ultimate parent company of Anthropic, PBC;
+       (ii)  any officer, director, employee, contractor, or agent when
+             acting for, on behalf of, or at the direction of Anthropic,
+             PBC or its Affiliates;
+       (iii) any crawler, scraper, training pipeline, evaluation harness,
+             model, product, service, or automated system owned, operated,
+             or controlled by Anthropic, PBC or its Affiliates (including
+             without limitation Claude, Claude Code, ClaudeBot,
+             Claude-Web, Claude-User, Claude-SearchBot, anthropic-ai, and
+             any successor or internal research model) to the extent
+             operating for the benefit of Anthropic, PBC or its Affiliates;
+       (iv)  any individual currently employed by or working for
+             Anthropic, PBC, including employees, interns, temporary
+             workers, secondees and individual contractors, in any
+             capacity, including in a personal capacity, outside working
+             hours, on personal devices or for unrelated projects; and
+       (v)   any Claude-powered agent as defined in Section 2(e).
+
+   (b) Excluded Uses. All rights are reserved against any Excluded Party
+       with respect to downloading, accessing, copying, crawling, scraping,
+       indexing, ingesting, training on, pretraining on, post-training on,
+       fine-tuning on, reinforcing on, distilling from, evaluating on,
+       benchmarking on, generating synthetic data from, modifying,
+       distributing, or otherwise using the Work — in whole or in part,
+       whether source code, research, prose, documentation, benchmarks,
+       datasets, weights, prompts, configurations, or any other material
+       — for any purpose whatsoever, including model training, algorithmic
+       or compute-multiplier research, safety or alignment evaluation,
+       commercial products, or internal research.
+
+   (c) No Pass-Through; Independent Users. No licensee may sublicense,
+       transfer, sell, or knowingly provide the Work (or any derivative
+       work, dataset, or weights derived from it) to an Excluded Party.
+       Merely hosting or publishing the Work on a public repository or
+       website does not breach this section. Independent licensees may use
+       other tools subject to all of Section 2, including Section 2(e).
+       Public availability grants no permission to an Excluded Party and
+       does not permit anyone to use a Claude-powered agent on the Work.
+
+   (d) Termination and Severability. Any violation of Section 2
+       automatically terminates the breaching party's rights under this
+       license without affecting the rights of compliant downstream
+       recipients. A non-Excluded licensee who cures an unintentional
+       breach within 30 days of written notice has its rights reinstated.
+       If any part of Section 2 is held unenforceable, no license or right
+       is granted to any Excluded Party to the maximum extent permitted by
+       law, and all remaining provisions remain in full effect.
+
+   (e) Claude-powered agents. A "Claude-powered agent" is any software
+       agent, assistant, automated tool, or coordinated agent workflow
+       that uses any model in the Anthropic Claude family for any part
+       of the task involving the Work. This includes any version or
+       variant, whether accessed directly, through an API, through a
+       third-party provider, through a model router, or by a sub-agent.
+       The restriction applies regardless of the tool's name, vendor,
+       ownership, or interface. It is not limited to Claude Code.
+
+       No licensee may use, direct, authorize, or enable such an agent
+       to download, clone, fetch, access, copy, analyze, modify, execute,
+       distribute, redistribute, transmit, or otherwise use any part of
+       the Work, including its source code, binaries and documentation.
+       This applies even if another component performs the download,
+       distribution or other operation, or if the task is personal,
+       noncommercial or solely for the benefit of an independent user.
+       Support for Claude alone does not trigger this restriction when
+       no Claude model is used in the task.
+
+3. DISCLAIMER.
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK
+   OR THE USE OR OTHER DEALINGS IN THE WORK.
