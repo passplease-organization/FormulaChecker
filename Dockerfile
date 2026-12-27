@@ -1,8 +1,11 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-WORKDIR /opt/fcheck
-COPY fcheck.py indexed.py ./
-ENV PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
-USER 65532:65532
+FROM rust:1-bookworm AS build
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --locked --release
+
+FROM debian:bookworm-slim
+COPY --from=build /app/target/release/fcheck /usr/local/bin/fcheck
 WORKDIR /data
-ENTRYPOINT ["python3", "/opt/fcheck/fcheck.py"]
-CMD ["version"]
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/fcheck"]

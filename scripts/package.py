@@ -3,12 +3,11 @@ import hashlib
 from pathlib import Path
 import re
 import subprocess
-import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXED = (
-    "fcheck.py", "indexed.py", "Dockerfile", ".dockerignore", ".gitignore",
+    "fcheck.py", "Cargo.toml", "Cargo.lock", "scripts/install-rust.sh", "Dockerfile", ".dockerignore", ".gitignore",
     "README.md", "AGENTS.md", "DESIGN.md", "WRITING_STANDARD.md", "用法.md",
     "scripts/ci.py", "scripts/package.py", ".github/workflows/build.yml",
     ".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/enhancement.yml",
@@ -19,12 +18,13 @@ EXAMPLES = ("examples", "倒流核验", "分段核验", "混合核验", "多孔�
 
 def sources():
     items = {ROOT / name for name in FIXED}
+    items.update((ROOT / "src").rglob("*.rs"))
     items.update(ROOT.glob("test_*.py"))
     for path in EXAMPLES:
         for proof in (ROOT / path).rglob("proof.md"):
             items.update([proof, proof.with_name("conditions.md")])
     for file in (ROOT / "tests").rglob("*"):
-        if file.is_file() and file.suffix in {".md", ".py"} and not any(
+        if file.is_file() and file.suffix in {".md", ".py", ".rs"} and not any(
                 part.startswith(".") for part in file.relative_to(ROOT).parts):
             items.add(file)
     for file in sorted(items):
@@ -34,7 +34,7 @@ def sources():
 
 
 def main():
-    version = subprocess.check_output([sys.executable, "-B", "fcheck.py", "version"],
+    version = subprocess.check_output(["cargo", "run", "--locked", "--release", "--", "version"],
                                       cwd=ROOT, text=True).strip().removeprefix("fcheck ")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("版本应为三段数字")

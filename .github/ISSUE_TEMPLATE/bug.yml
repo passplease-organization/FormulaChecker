@@ -23,7 +23,7 @@ body:
     id: environment
     attributes:
       label: 运行环境
-      description: 填写 fcheck 版本或提交号，以及系统、Python 版本或镜像标签。
+      description: 填写 fcheck 版本或提交号，以及系统、Rust 版本或镜像标签。
     validations:
       required: true
   - type: textarea

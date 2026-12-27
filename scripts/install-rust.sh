@@ -1,29 +1,33 @@
 #!/bin/sh
 set -eu
 sudo -n apt-get update
-sudo -n apt-get install -y cargo rustc rustfmt librust-regex-dev librust-num-rational-dev librust-serde-json-dev
-# Debian 离线源码目录中部分校验值缺失，使用项目锁文件中的 crates.io 校验值。
-mkdir -p .cargo-local/registry
+sudo -n apt-get install -y cargo rustc rustfmt curl
+if [ "${1:-}" = "--windows" ]; then
+    sudo -n apt-get install -y libstd-rust-dev-windows gcc-mingw-w64-x86-64-posix
+fi
+# Debian 12 的旧版 Cargo 不支持稀疏索引，直接按锁文件校验下载的依赖。
+mkdir -p .cargo-local/vendor
 python3 - <<'PY'
 from pathlib import Path
-import re, json, shutil
+import re, json, subprocess, hashlib
 for name, ver, checksum in re.findall(r'name = "(.*?)"\nversion = "(.*?)"\nsource = ".*?"\nchecksum = "(.*?)"',Path("Cargo.lock").read_text()):
-    src = Path("/usr/share/cargo/registry") / f"{name}-{ver}"
-    dst = Path(".cargo-local/registry") / src.name
-    if checksum.startswith("Could"):
-        raise ValueError(name)
-    if not dst.exists():
-        shutil.copytree(src, dst)
-    manifest = dst / ".cargo-checksum.json"
-    data = json.loads(manifest.read_text())
-    if data["package"] == "Could not get crate checksum":
-        data["package"] = checksum
-        manifest.write_text(json.dumps(data))
+    root = Path(".cargo-local/vendor")
+    dst = root / f"{name}-{ver}"
+    if (dst / ".cargo-checksum.json").exists():
+        continue
+    for url in (f"https://rsproxy.cn/api/v1/crates/{name}/{ver}/download",f"https://static.crates.io/crates/{name}/{name}-{ver}.crate"):
+        proc = subprocess.run(["curl","-fsSL","--max-time","30",url],stdout=subprocess.PIPE)
+        if proc.returncode == 0 and hashlib.sha256(proc.stdout).hexdigest() == checksum:
+            break
+    else:
+        raise ValueError(f"依赖下载或校验失败 {name}")
+    subprocess.run(["tar","-xzf","-","-C",root],input=proc.stdout,check=True)
+    (dst / ".cargo-checksum.json").write_text(json.dumps(dict(package=checksum,files={})))
 PY
 cat > .cargo-local/config.toml <<EOF2
 [source.crates-io]
 replace-with = "local"
 [source.local]
-directory = "$PWD/.cargo-local/registry"
+directory = "$PWD/.cargo-local/vendor"
 EOF2
 echo '在项目根目录执行 export CARGO_HOME="$PWD/.cargo-local"'

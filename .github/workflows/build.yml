@@ -11,21 +11,26 @@ permissions:
 
 jobs:
   tests:
-    name: 自动测试 Python ${{ matrix.python }}
-    runs-on: ubuntu-latest
+    name: Rust 核验 ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.10', '3.12', '3.14']
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python }}
-      - run: python -B scripts/ci.py
+          python-version: '3.12'
+      - run: python -X utf8 -B scripts/ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fcheck-${{ matrix.os }}
+          path: target/release/fcheck${{ runner.os == 'Windows' && '.exe' || '' }}
+          if-no-files-found: error
 
   build:
     needs: tests
@@ -43,7 +48,7 @@ jobs:
       - name: 检查版本与标签
         id: meta
         run: |
-          version="$(python -B fcheck.py version)"
+          version="$(cargo run --release --locked -- version)"
           version="${version#fcheck }"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then

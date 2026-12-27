@@ -1,4 +1,6 @@
 **
-!fcheck.py
-!indexed.py
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/*.rs
 !Dockerfile

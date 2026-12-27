@@ -15,3 +15,5 @@ build/
 
 /target/
 /.cargo-local/
+
+/.cargo/config.toml

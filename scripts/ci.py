@@ -8,7 +8,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {".git", ".venv", "venv", "dist", "build", "__pycache__", "node_modules"}
+SKIP = {"target", ".git", ".venv", "venv", "dist", "build", "__pycache__", "node_modules"}
 
 
 def files():
@@ -21,6 +21,9 @@ def files():
 def main():
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
+    from fcheck import BINARY, build
+    build()
+    subprocess.run(["cargo", "test", "--locked", "--release", "--target-dir", "target"], check=True)
     suite = unittest.TestSuite()
     inputs = []
     errors = []
@@ -52,7 +55,7 @@ def main():
         if not file.with_name("conditions.md").is_file():
             errors.append(f"{file} 缺少同目录 conditions.md")
             continue
-        proc = subprocess.run([sys.executable, "-B", "fcheck.py", "check", str(file), "--json"],
+        proc = subprocess.run([BINARY, "check", str(file), "--json"],
                               capture_output=True, encoding="utf-8", timeout=120)
         try:
             data = json.loads(proc.stdout)

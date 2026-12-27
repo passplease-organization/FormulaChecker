@@ -45,7 +45,7 @@ $$
 普通模式还允许以下写法。
 
 - DECLARE kind=func dim=1 arg=1 声明单参数函数，arg 是输入量纲。函数作用写 f(y)。普通变量可附下标，如 Q_1。变量依赖未知时不要擅自视为常量。
-- DECLARE kind=derived dim=1 预留新符号。推导中用 DEFINE 和 u\overset{\mathrm{def}}{=}x+y，仅定义一次。
+- DECLARE kind=derived dim=1 预留新符号。推导中用 DEFINE 和 u\overset{\mathrm{def}}{=}x+y，仅定义一次。分段定义应将 cases 写在右侧，所有工况必须定义同一个符号。
 - SUBST 可用 occurrence=2 指定第几处，先左后右；using=A,B 默认同时替换，mode=sequential 依次替换。using=A_i index=i:1..3 只引用明确列出的三条等式。
 - DIFF 只作独立导数检查。自变量先声明 kind=independent，固定量声明 kind=const。例为 \frac{\mathrm{d}}{\mathrm{d}x}(x^2)=2x。可使用 \sin(x)、\cos(x)、\exp(x)。
 - TRUNCATE 的形式截断写作 (1+h)^2\overset{\operatorname{drop}_{\ge 2}(h)}{=}1+2h。多个扰动用逗号列出，按总次数筛选。只支持多项式。DIFF、TRUNCATE 的结果不能作为精确等式引用。不要将形式截断描述为已有误差界。
@@ -140,4 +140,4 @@ $$
 - 所有大公式均有指令。没有把未证关系标成公理、把定义当定理或通过缩小定义域绕过问题。
 - 零值、边界、空和、分母和分支作用域已核对。没有把浮点试算当成证明。
 - 严格渐近误差、积分、任意不等式、嵌套求和、一般递推或不受支持的语法单独列为“未核验”，不要创造指令。
-- 若用户可运行命令，请提供 python3 fcheck.py check proof.md --json。执行失败时保留原始日志和两份输入，便于复核。
+- 若用户可运行命令，请提供 fcheck check proof.md --json。执行失败时保留原始日志和两份输入，便于复核。
