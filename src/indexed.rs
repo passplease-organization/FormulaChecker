@@ -1,4 +1,4 @@
-//! 任意正整数 k 的方程族、形式求和及相邻递推。
+//! 任意正整数 k 的方程族、多重求和、连乘及相邻递推。
 use super::*;
 
 // (下限, 上限相对 k 的偏移)。k=1 时允许空和。
@@ -18,6 +18,13 @@ fn shift(a: &E, base: char, offset: i32) -> E {
     match a {
         E::Item(name, 'i', i) => E::Item(name.clone(), base, i + offset),
         _ => a.map_children(|x| shift(x, base, offset)),
+    }
+}
+
+fn rebind(t: E, id: char) -> E {
+    match t {
+        E::Item(name, b, i) if b == id => E::Item(name, 'i', i),
+        _ => t,
     }
 }
 
@@ -43,8 +50,7 @@ impl Kernel {
     fn items(
         &self,
         s: &str,
-        scope: Option<Bounds>,
-        index: &str,
+        bindings: &[(char, Bounds, char)],
         slots: &mut Map<String, E>,
     ) -> R<String> {
         let mut out = String::new();
@@ -74,10 +80,11 @@ impl Kernel {
                 "1" => ('n', 1, true),
                 "k" => ('k', offset, start <= 1 + offset && offset <= 0),
                 var => {
-                    let (lo, hi) = scope
-                        .filter(|_| var == index)
+                    let (_, (lo, hi), id) = bindings
+                        .iter()
+                        .find(|(name, _, _)| var.starts_with(*name))
                         .ok_or_else(|| ("PARSE_ERROR", format!("下标未绑定 {sub}")))?;
-                    ('i', offset, lo + offset >= start && hi + offset <= 0)
+                    (*id, offset, lo + offset >= start && hi + offset <= 0)
                 }
             };
             require(valid, format!("下标越界 {}", m.as_str()))?;
@@ -87,27 +94,42 @@ impl Kernel {
         Ok(out)
     }
 
-    fn parse_indexed(&self, mut s: &str, scope: Option<Bounds>, index: &str) -> R<E> {
+    fn parse_indexed(&self, s: &str, scope: Option<Bounds>, index: &str) -> R<E> {
+        let mut bindings = Vec::new();
+        if let Some(span) = scope {
+            bindings.push((index.chars().next().unwrap(), span, 'i'));
+        }
+        self.aggregate_expr(s, &mut bindings)
+    }
+    fn aggregate_expr(&self, mut s: &str, bindings: &mut Vec<(char, Bounds, char)>) -> R<E> {
         syntax(
             !s.contains("Z_")
-                && !rx!(r"\\(?:sum|frac|cdot|times)")
+                && !rx!(r"\\(?:sum|prod|frac|cdot|times)")
                     .replace_all(s, "")
                     .contains('\\'),
             "不支持的命令或保留符号 Z_",
         )?;
         let mut slots = Map::new();
         let mut parts = String::new();
-        // 先隔离完整求和体，防止哑指标泄漏。
+        // 先隔离完整求和或连乘体，防止哑指标泄漏。
         while let Some(c) =
-            rx!(r"\\sum_\{([a-z])=([012])\}\^(?:\{(k(?:-1)?)\}|(k))\s*\(").captures(s)
+            rx!(r"\\(?:sum|prod)_\{([a-z])=([012])\}\^(?:\{(k(?:-1)?)\}|(k))\s*\(").captures(s)
         {
-            syntax(scope.is_none(), "暂不支持嵌套求和或族内求和")?;
+            if bindings.len() >= 8 {
+                return Err(("RESOURCE_LIMIT", "指标嵌套超过 8 层".into()));
+            }
+            let name = c[1].chars().next().unwrap();
+            syntax(!bindings.iter().any(|b| b.0 == name), "指标遮蔽外层绑定")?;
+            let id = (b'A' + bindings.len() as u8) as char;
+            let product = c[0].starts_with(r"\prod");
             let hi = c.get(3).unwrap_or_else(|| c.get(4).unwrap()).as_str();
-            let span = bounds(&format!("{}..{}", &c[2], hi))
-                .ok_or(("PARSE_ERROR", "求和范围必须对所有正整数 k 有效".into()))?;
+            let span = bounds(&format!("{}..{}", &c[2], hi)).ok_or((
+                "PARSE_ERROR",
+                "求和或连乘范围必须对所有正整数 k 有效".into(),
+            ))?;
             syntax(
                 !self.symbols.contains_key(&c[1]) && !self.arrays.contains_key(&c[1]),
-                "求和指标遮蔽已有符号",
+                "指标遮蔽已有符号",
             )?;
             let m = c.get(0).unwrap();
             let tail = &s[m.end()..];
@@ -122,13 +144,24 @@ impl Kernel {
                     }
                     depth == 0
                 })
-                .ok_or(("PARSE_ERROR", "求和体括号未闭合".into()))?;
-            let body = self.parse_indexed(&tail[..end], Some(span), &c[1])?;
-            parts.push_str(&self.items(&s[..m.start()], scope, index, &mut slots)?);
-            parts.push_str(&slot(&mut slots, E::Sum(span, Box::new(body))));
+                .ok_or(("PARSE_ERROR", "求和或连乘体括号未闭合".into()))?;
+            bindings.push((name, span, id));
+            let body = self.aggregate_expr(&tail[..end], bindings)?;
+            bindings.pop();
+            parts.push_str(&self.items(&s[..m.start()], bindings, &mut slots)?);
+            let node = if product {
+                syntax(
+                    body.all(|t| !matches!(t,E::Item(_,b,_) if bindings.iter().any(|v|v.2==*b))),
+                    "内层连乘不能引用外层指标",
+                )?;
+                E::Product(span, id, Box::new(body))
+            } else {
+                E::Sum(span, id, Box::new(body))
+            };
+            parts.push_str(&slot(&mut slots, node));
             s = &tail[end + 1..];
         }
-        parts.push_str(&self.items(s, scope, index, &mut slots)?);
+        parts.push_str(&self.items(s, bindings, &mut slots)?);
         let tree = self.parse_slots(&parts, &slots)?;
         syntax(tree.all(|t| !matches!(t, E::F(..))), "当前仅支持多项式")?;
         syntax(
@@ -161,12 +194,13 @@ impl Kernel {
         out
     }
 
-    fn summation(&self, p: Poly, (lo, hi): Bounds) -> R<Poly> {
+    fn summation(&self, p: Poly, (lo, hi): Bounds, id: char) -> R<Poly> {
         let mut out = Poly::new();
         for (term, c) in p {
             let (moving, fixed): (Vec<_>, Vec<_>) = term
                 .into_iter()
-                .partition(|t| matches!(t, E::Item(_, 'i', _)));
+                .partition(|t| matches!(t, E::Item(_, b, _) if *b==id));
+            let moving: Vec<_> = moving.into_iter().map(|t| rebind(t, id)).collect();
             let offset = moving
                 .iter()
                 .filter_map(|t| match t {
@@ -200,7 +234,82 @@ impl Kernel {
         Ok(self.reduce(out))
     }
 
+    // A product of a monomial factors into products of its atoms. No division
+    // by endpoints: a zero factor must never permit cancellation.
+    fn product(&self, t: &E, span: Bounds, id: char, head: bool) -> R<Poly> {
+        if let E::Bin('*', a, b) = t {
+            let left = self.product(a, span, id, head)?;
+            let right = self.product(b, span, id, head)?;
+            return Ok(self.reduce(mul(&left, &right)?));
+        }
+        let p = self.expand(t, head)?;
+        let mut body = Poly::new();
+        for (term, c) in p {
+            let mut key: Vec<_> = term.into_iter().map(|v| rebind(v, id)).collect();
+            key.sort();
+            body.insert(key, c);
+        }
+        if body.len() != 1 {
+            return self.product_block(body, span, head);
+        }
+        let (term, c) = body.into_iter().next().unwrap();
+        let mut out = constant(1.into());
+        if c != Q::one() {
+            out = self.product_block(Map::from([(vec![], c)]), span, head)?;
+        }
+        for factor in term {
+            let (v, range) = match factor {
+                E::Item(name, 'i', off) => (E::Item(name, 'i', 0), (span.0 + off, span.1 + off)),
+                v => (v, span),
+            };
+            out = self.reduce(mul(&out, &self.product_block(atom(v), range, head)?)?);
+        }
+        Ok(out)
+    }
+
+    fn product_block(&self, p: Poly, (mut lo, mut hi): Bounds, head: bool) -> R<Poly> {
+        if p == constant(1.into()) {
+            return Ok(p);
+        }
+        if p.is_empty() && lo <= hi + 1 {
+            return Ok(p);
+        }
+        // Index-independent factors depend only on the number of terms.
+        let fixed = !p.keys().flatten().any(|x| matches!(x, E::Item(_, 'i', _)));
+        if fixed {
+            lo -= hi;
+            hi = 0;
+        }
+        let mut out = constant(1.into());
+        // Leave k-1 factors formal, including the empty product when k=1.
+        while lo <= hi + 1 {
+            let (base, offset) = if (head && lo > 0) || (!head && lo == 0) {
+                let n = lo;
+                lo += 1;
+                ('n', n)
+            } else {
+                let n = hi;
+                hi -= 1;
+                ('k', n)
+            };
+            let mut edge = Poly::new();
+            for (term, c) in &p {
+                let mut key: Vec<_> = term.iter().map(|t| shift(t, base, offset)).collect();
+                key.sort();
+                *edge.entry(key).or_default() += c;
+            }
+            edge.retain(|_, v| !v.is_zero());
+            out = self.reduce(mul(&out, &edge)?);
+        }
+        let core = if fixed { (2, 0) } else { (lo, hi) };
+        Ok(self.reduce(mul(&out, &atom(E::ProductKey(core, p.into())))?))
+    }
+
     fn poly(&self, a: &E) -> R<Poly> {
+        self.expand(a, false)
+    }
+
+    fn expand(&self, a: &E, head: bool) -> R<Poly> {
         Ok(match a {
             E::N(x) => constant(x.clone()),
             E::Item(name, 'i', 0) => {
@@ -219,9 +328,10 @@ impl Kernel {
                 _ => atom(a.clone()),
             },
             E::Item(..) => atom(a.clone()),
-            E::Sum(span, t) => self.summation(self.poly(t)?, *span)?,
+            E::Sum(span, id, t) => self.summation(self.expand(t, head)?, *span, *id)?,
+            E::Product(span, id, t) => self.product(t, *span, *id, head)?,
             E::Pow(t, n) => {
-                let x = self.poly(t)?;
+                let x = self.expand(t, head)?;
                 let mut p = constant(1.into());
                 for _ in 0..*n {
                     p = self.reduce(mul(&p, &x)?)
@@ -229,10 +339,10 @@ impl Kernel {
                 p
             }
             E::Bin(op, l, r) => {
-                let mut x = self.poly(l)?;
+                let mut x = self.expand(l, head)?;
                 match op {
-                    '+' | '-' => add(x, self.poly(r)?, if *op == '+' { 1 } else { -1 }),
-                    '*' => self.reduce(mul(&x, &self.poly(r)?)?),
+                    '+' | '-' => add(x, self.expand(r, head)?, if *op == '+' { 1 } else { -1 }),
+                    '*' => self.reduce(mul(&x, &self.expand(r, head)?)?),
                     '/' => {
                         if let E::N(divisor) = r.as_ref() {
                             for v in x.values_mut() {
@@ -251,15 +361,24 @@ impl Kernel {
     }
 
     fn equal_indexed(&self, a: &E, b: &E, message: &str) -> R<()> {
-        let p = self.poly(a)?;
-        let mut q = self.poly(b)?;
-        if p == q {
+        let check = |p: Poly, mut q: Poly| {
+            if p == q {
+                return true;
+            }
+            for v in q.values_mut() {
+                *v = -std::mem::take(v)
+            }
+            p == q
+        };
+        if check(self.poly(a)?, self.poly(b)?) {
             return Ok(());
         }
-        for v in q.values_mut() {
-            *v = -std::mem::take(v)
+        if !a.all(|t| !matches!(t, E::Product(..))) || !b.all(|t| !matches!(t, E::Product(..))) {
+            if check(self.expand(a, true)?, self.expand(b, true)?) {
+                return Ok(());
+            }
         }
-        require(p == q, message)
+        Err(("INVALID_STEP", message.into()))
     }
 
     fn indexed_equation(&self, s: &str, scope: Option<Bounds>) -> R<(E, E)> {
@@ -274,8 +393,8 @@ impl Kernel {
                 format!("@{}", &c[2])
             }
         });
-        // 求和上下限中的等号不计入方程等号。
-        let mut eq = rx!(r"\\sum_\{[a-z]=|=")
+        // 求和与连乘上下限中的等号不计入方程等号。
+        let mut eq = rx!(r"\\(?:sum|prod)_\{[a-z]=|=")
             .find_iter(&normalized)
             .filter(|m| m.as_str() == "=");
         let split = eq
@@ -318,10 +437,21 @@ impl Kernel {
                 self.dim(&target, None)?;
                 Ok(target)
             }
+            "PROD" => {
+                let (x, y, src) = self.lookup(from)?;
+                let span = src.ok_or(("PARSE_ERROR", "连乘需要方程族".into()))?;
+                let target = bin(
+                    '-',
+                    E::Product(span, 'i', Box::new(x)),
+                    E::Product(span, 'i', Box::new(y)),
+                );
+                self.dim(&target, None)?;
+                Ok(target)
+            }
             "SUM" => {
                 let (x, y, src) = self.lookup(from)?;
                 let span = src.ok_or(("PARSE_ERROR", "求和需要方程族".into()))?;
-                Ok(E::Sum(span, Box::new(bin('-', x, y))))
+                Ok(E::Sum(span, 'i', Box::new(bin('-', x, y))))
             }
             "AT" => {
                 let (x, y, src) = self.lookup(from)?;
@@ -352,7 +482,7 @@ impl Kernel {
             "AXIOM" => "range",
             "ALGEBRA" | "ADD" | "SUB" => "range from",
             "SUBST" => "range from using direction",
-            "SUM" => "from",
+            "SUM" | "PROD" => "from",
             "AT" => "from at",
             "CHAIN" => "range from end",
             _ => return Err(("PARSE_ERROR", "符号模式不支持该规则或参数".into())),
@@ -462,15 +592,30 @@ fn substitute(
     span: Option<Bounds>,
     hit: &mut bool,
 ) -> E {
-    if let E::Sum(bounds, body) = t {
-        let next = substitute(body, Some(*bounds), x, y, span, hit);
-        E::Sum(*bounds, Box::new(next))
-    } else if t == x && (span.is_none() || bound == span) {
-        *hit = true;
-        y.clone()
-    } else {
-        t.map_children(|v| substitute(v, bound, x, y, span, hit))
+    fn walk(
+        t: &E,
+        bound: Option<Bounds>,
+        pair: (&E, &E),
+        original: (&E, &E),
+        span: Option<Bounds>,
+        hit: &mut bool,
+    ) -> E {
+        if let E::Sum(bounds, id, _) | E::Product(bounds, id, _) = t {
+            if span.is_some() {
+                let x = shift(original.0, *id, 0);
+                let y = shift(original.1, *id, 0);
+                return t
+                    .map_children(|body| walk(body, Some(*bounds), (&x, &y), original, span, hit));
+            }
+        }
+        if t == pair.0 && (span.is_none() || bound == span) {
+            *hit = true;
+            pair.1.clone()
+        } else {
+            t.map_children(|v| walk(v, bound, pair, original, span, hit))
+        }
     }
+    walk(t, bound, (x, y), (x, y), span, hit)
 }
 
 #[cfg(test)]

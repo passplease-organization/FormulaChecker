@@ -1,4 +1,4 @@
-"""自动发现已有单元测试和 Markdown 输入。只读运行，不执行示例生成器。"""
+"""自动发现已有单元测试和 推导输入。只读运行，不执行示例生成器。"""
 import importlib.util
 import json
 import os
@@ -40,10 +40,10 @@ def main():
                 suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
             finally:
                 sys.path.pop(0)
-        elif file.name == "conditions.md" and not (file.parent / "proof.md").is_file():
-            errors.append(f"{file.relative_to(ROOT)} 缺少同目录 proof.md")
-        elif file.name == "proof.md" or file.match("reject_*.md") or file.match("invalid_*.md"):
-            expected = 0 if file.name == "proof.md" else (1 if file.name.startswith("reject_") else 2)
+        elif file.suffix in {".md", ".fcheck"} and file.stem == "conditions" and not file.with_stem("proof").is_file():
+            errors.append(f"{file.relative_to(ROOT)} 缺少同目录 proof{file.suffix}")
+        elif file.suffix in {".md", ".fcheck"} and (file.stem == "proof" or file.stem.startswith(("reject_", "invalid_"))):
+            expected = 0 if file.stem == "proof" else (1 if file.name.startswith("reject_") else 2)
             inputs.append((file.relative_to(ROOT), expected))
     count = suite.countTestCases()
     if count:
@@ -52,10 +52,10 @@ def main():
     if not count and not inputs:
         errors.append("未发现任何测试")
     for file, expected in inputs:
-        if not file.with_name("conditions.md").is_file():
-            errors.append(f"{file} 缺少同目录 conditions.md")
+        if not file.with_stem("conditions").is_file():
+            errors.append(f"{file} 缺少同目录 conditions{file.suffix}")
             continue
-        proc = subprocess.run([BINARY, "check", str(file), "--json"],
+        proc = subprocess.run([BINARY, "check", str(file), "--json", "--no-export"],
                               capture_output=True, encoding="utf-8", timeout=120)
         try:
             data = json.loads(proc.stdout)
@@ -68,7 +68,7 @@ def main():
         print(f"{file} 退出码 {proc.returncode}，{status}")
         if proc.returncode != expected or not valid:
             errors.append(f"{file} 预期退出码 {expected}，失败步骤 {data.get('first_error',{}).get('label')}")
-    print(f"单元测试 {count} 项，Markdown 输入 {len(inputs)} 份")
+    print(f"单元测试 {count} 项，推导输入 {len(inputs)} 份")
     for err in errors:
         print(err, file=sys.stderr)
     return int(bool(errors))

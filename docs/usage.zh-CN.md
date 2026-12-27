@@ -13,11 +13,11 @@ fcheck check examples/basic/proof.md --conditions examples/basic/conditions.md -
 python3 -B scripts/ci.py
 ~~~
 
-默认从推导文档旁读取唯一的 conditions.md。也可以指定一个其他条件文件。人和 AI 都可以改条件。核验时只读文件，报告逐条展示条件。退出码 0 表示通过，1 表示核验未通过，2 表示输入错误。命令行输入 - 代表从标准输入读取推导。
+运行 `fcheck check` 时，程序从当前目录逐级向上查找最近的推导文件（同目录优先 `proof.fcheck`，其次 `proof.md`）。只给文件名（如 `draft.md`）时也按此顺序查找。程序从推导文件所在目录逐级向上查找同格式的 `conditions.fcheck` 或 `conditions.md`，从标准输入（`-`）读取推导时则从当前目录开始。带目录的推导路径（如 `./proof.md`）和 `--conditions FILE` 指定的文件均按原路径读取。查找到根目录为止。遇到同名文件就停止，即使该文件无法读取。人和 AI 都可以改条件。核验时只读文件，报告逐条展示条件。退出码 0 表示通过，1 表示核验未通过，2 表示输入错误。命令行输入 - 代表从标准输入读取推导。
 
 ## 文档约定
 
-参考 [条件](../examples/basic/conditions.md) 和 [推导](../examples/basic/proof.md)。每个独立成行的双美元符号块只放一个声明或等式。前面紧接一行 HTML 注释，参数之间用空格隔开。标签以英文字母开头且全局唯一。正文和行内数学没有证明效力。围栏代码块只作为示例，忽略其中内容。仅支持这种受限 Markdown，不能检查其他渲染器显示的所有数学内容。
+参考 [条件](../examples/basic/conditions.md) 和 [推导](../examples/basic/proof.md)。每个独立成行的双美元符号块只放一个声明或等式。前面紧接一行 HTML 注释，参数之间用空格隔开。标签以英文字母开头且全局唯一。正文和行内数学没有证明效力。围栏代码块只作为示例，其中出现 `fcheck:` 会报解析错误。推导不能以 `SPLIT` 结束，因为展开工况本身没有核验结论。末步为 `CASE` 时只证明其 `when` 范围内的结论，JSON 步骤也会显示该条件。仅支持这种受限 Markdown，不能检查其他渲染器显示的所有数学内容。
 
 ~~~md
 <!-- fcheck: id=E3 rule=SUBST from=E1 using=E2 -->
@@ -139,12 +139,70 @@ fcheck check examples/mixed/proof.md --json
 
 - SPLIT 块可以写 Q,q_i。Q 是所有项共用的一个流量，q_i 表示任意一个区段的本地流量。每个轴分别检查负、零、正。9 种组合是对任取一项的检查，未假定各段流向一致。
 - CASE when=q_i:0 range=1..k 只在当前项流量为零时检查该方程族。不会把其他项的流量设为零。局部守卫和 when 只能针对当前项 i，不能直接把 i−1、k 或一整组局部状态当成全局工况。非增二值序列的当前项按 0、1 检查。
-- MERGE over=q_i range=1..k from=Back,Still,Forward 要求每个局部分支都能推出提交的同一方程族。用 \sgn(q_i) 表示各项自己的方向。合并完成才能对这条关系执行 SUM、AT、CHAIN。未合并的逐孔条件不能跨指标引用。
+- MERGE over=q_i range=1..k from=Back,Still,Forward 要求每个局部分支都能推出提交的同一方程族。用 \sgn(q_i) 表示各项自己的方向。合并完成才能对这条关系执行 SUM、PROD、AT、CHAIN。未合并的逐孔条件不能跨指标引用。
 - CASE when=Q:-1 via=SUM from=Local 可以在全局分支中求和。全局轴也支持 AT、CHAIN、ADD、SUB、SUBST 和 ALGEBRA。MERGE over=all 后引用含全局符号函数的公式，会自动重新展开所需状态。
 - \sgn(Q) 可以移出求和，\sgn(q_i) 在和内保留为带指标的因子。对没有展开的带指标符号函数，内核只做形式代数，不自动猜测符号恒等式。
-- PARAM 文档沿用符号表达式的限制，标量、数组名均为单字母。允许 binary、enum、ORDER 和单个标量的 NONZERO。这里的混用指动态分支与方程族核验，未加入分段求导、带变量分母、任意区间划分或嵌套求和。cases 每条等式最多一个。
+- PARAM 文档沿用符号表达式的限制，标量、数组名均为单字母。允许 binary、enum、ORDER 和单个标量的 NONZERO。这里的混用指动态分支与方程族核验，未加入分段求导、带变量分母、任意区间划分或依赖外层指标的求和上限。cases 每条等式最多一个。
 
 
 ## 资源限制
 
 解析器最多递归 96 层，解析出的表达式树深度最多为 128。单个整数最多 4300 位，量纲指数按有符号 64 位整数检查。普通模式的 ADD、SUB 每步最多使用 128 条依据，结构替换限制为 128 层、每轮 50000 个节点。单次多项式乘法最多展开 50000 对项，单项次数最多 256。超出资源限制会返回 RESOURCE_LIMIT，退出码为 1。
+
+## 纯文本推导与 Markdown 导出
+
+运行 `fcheck check examples/plain/proof.fcheck` 试用 [条件](../examples/plain/conditions.fcheck) 和 [推导](../examples/plain/proof.fcheck)。这是借鉴 Lean 写法的独立格式，使用同一个 Rust 内核，无需安装 Lean。每行写一条公式，沿用现有公式语法和规则。整行注释以 `--` 开头。
+
+~~~text
+-- 代入总压降，再整理得到出口压力。
+Step1 : p-q=2*h := by SUBST from=Balance using=Loss
+Step2 : q=p-2*h := by ALGEBRA from=Step1
+~~~
+
+通过后，每份 `.fcheck` 输入在原目录生成同名 `.md`，可重新核验。保留首行生成标记的文件会被更新，手工编辑前请删除标记或另存。遇到无标记文件会停止导出。核验失败时旧文件保持原样。只读目录或 CI 请加 `--no-export`。JSON 的 `markdown` 列出导出路径，行号仍指源文件。标准输入按 Markdown 读取。
+
+## 条件审计与离线报告
+
+```sh
+fcheck check examples/mixed/proof.md --audit
+fcheck check examples/mixed/proof.md --html > report.html
+fcheck check proof.fcheck --baseline approved.fcheck --no-export
+```
+
+`--audit` 展示显式引用。核验通过后列出没有被直接引用的 AXIOM，以及指标范围和公式文本都相同的 AXIOM。这些提示不影响是否通过，也不判断条件是否相容。声明与非零条件可能隐式参与核验。JSON 步骤的 `references` 记录显式依据，成功报告的 `audit` 包含 `unreferenced_axioms` 和 `duplicate_axioms`。
+
+`--html` 向标准输出写入离线报告，可沿引用双向跳转。公式以源码显示。请将输出重定向到独立文件，不能与 `--json` 同用。普通代数失败时，若差值足够短且只含常数和普通变量，报告会显示提交等式左右差减去正向依据左右差后通分所得的分子。
+
+`--baseline FILE` 要求条件文件与另存的已审阅副本逐字节相同。换行或注释改变也会在核验前返回退出码 2。请独立保管副本。
+
+## v0.7 工程等式与符号范围
+
+在普通模式下，用 `SIGN` 声明正负范围，`DIV` 和 `MUL` 核验等式两边同除或同乘非零因子，`BOUND` 检查大小关系。运行 `fcheck check examples/resistance/proof.fcheck --no-export` 查看串联流阻的[条件](../examples/resistance/conditions.fcheck)和[推导](../examples/resistance/proof.fcheck)。
+
+~~~text
+Total : R+S>0 := by BOUND
+FlowRate : Q=p/(R+S) := by DIV from=Balance factor=R+S
+Forward : Q>0 := by BOUND from=FlowRate
+Power : p*Q=p^2/(R+S) := by MUL from=FlowRate factor=p
+~~~
+
+- 条件文件中的 `SIGN` 只允许已声明的连续基础量与 0 比较，如 `R>0` 和 `S >= 0`。支持严格与非严格比较，含 `\ge`、`\le`。它限制可达工况，保留量的大小。非负仍可能为零。
+- `DIV from=A factor=R+S` 表示同除整个因子 `R+S`，`MUL` 表示同乘。因子用无空格的表达式，量纲和定义域必须有效。为保持变形可逆，两条规则都要求非零依据。可用 `CASE when=Q:1 via=DIV from=A factor=Q` 在正流量工况内相除。
+- `BOUND` 先检查量纲与分母，再根据符号组合、整数幂和通分消项核验比较。指定 `from=A` 时，比较左侧必须完整匹配 A 的一侧，程序用另一侧检验大小。结果只核验本行，不引入新假设或可引用等式。条件不足时拒绝，例如只知 S 非负不能证明 R+S>R。
+- 四条规则仅支持普通模式。没有对任意不等式或条件一致性的通用判定。
+
+## v0.8 连乘与多重求和
+
+以 `PARAM k` 开始条件文件。用 `PROD from=Stage` 对方程族两边分别取积，用嵌套的 `\sum` 表达多组通道的配对总和。运行 `fcheck check examples/aggregates/proof.fcheck --no-export` 查看串联系统的[条件](../examples/aggregates/conditions.fcheck)和[推导](../examples/aggregates/proof.fcheck)。
+
+~~~text
+Cascade : \prod_{i=1}^{k}(G_i)=\prod_{i=1}^{k}(A_i)*\prod_{i=1}^{k}(B_i) := by PROD from=Stage
+Each : \sum_{j=1}^{k}(A_i*B_j)=A_i*\sum_{j=1}^{k}(B_j) := by ALGEBRA range=1..k
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{k}(A_i*B_j))=\sum_{i=1}^{k}(A_i)*\sum_{j=1}^{k}(B_j) := by SUM from=Each
+Scaled : \prod_{i=1}^{k}(2*G_i)=2^k*\prod_{j=1}^{k}(G_j) := by ALGEBRA
+~~~
+
+- 对所有正整数 k 核验。每层用圆括号包住计算体，指标用不同的小写字母。范围可独立选 `0..k`、`1..k`、`2..k`、`0..k-1` 或 `1..k-1`。方程族的自由指标 i 也占一层，共至多 8 层。禁止遮蔽已声明名称、引用未绑定指标或下标越界。
+- 求和允许内层引用外层指标。可以核验矩形范围的换序、分离因子、常数计数、望远镜消项和首尾修正。方程族内部可以写求和，再用 `SUM` 对整个方程族求和。暂不支持随外层指标变化的上下界、多个独立规模参数或二维数组。
+- `PROD` 需要完整方程族，结果不带 range。连乘项须无量纲。允许零因子，不约去可能为零的项。k=1 时 `2..k` 和 `1..k-1` 的空和为 0、空积为 1。可核验乘法拆分、首项或尾项提取、简单下标平移。无指标标量表达式可用 `^k` 或 `^{k+1}`。内层连乘不能依赖外层指标。
+- `SUBST` 可用范围相同的方程族替换对应绑定层内的项。逐项局部工况必须先合并，才能跨项执行 `SUM` 或 `PROD`。形式化简无法确认的等式会被拒绝。

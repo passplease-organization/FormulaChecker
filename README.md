@@ -10,30 +10,30 @@ fcheck checks engineering derivations one step at a time. It reads assumptions f
 
 ## Linux installation
 
-Download a package and `SHA256SUMS` from **Releases**. Run `sha256sum --ignore-missing -c SHA256SUMS` in the download directory and check the result for your file. Replace 0.6.0 with the published version.
+Download a package and `SHA256SUMS` from **Releases**. Run `sha256sum --ignore-missing -c SHA256SUMS` in the download directory and check the result for your file. Replace 0.8.0 with the published version.
 
 | `uname -m` | Debian / Ubuntu | Portable |
 |---|---|---|
-| x86_64 (Intel or AMD) | `fcheck_0.6.0_amd64.deb` | `fcheck-0.6.0-amd64.AppImage` |
-| aarch64 (64-bit ARM) | `fcheck_0.6.0_arm64.deb` | `fcheck-0.6.0-arm64.AppImage` |
+| x86_64 (Intel or AMD) | `fcheck_0.8.0_amd64.deb` | `fcheck-0.8.0-amd64.AppImage` |
+| aarch64 (64-bit ARM) | `fcheck_0.8.0_arm64.deb` | `fcheck-0.8.0-arm64.AppImage` |
 
 Pick one of the following methods. These examples use amd64. On 64-bit ARM replace amd64 with arm64 in the filenames.
 
 **Debian / Ubuntu**
 
 ~~~sh
-sudo apt install ./fcheck_0.6.0_amd64.deb
+sudo apt install ./fcheck_0.8.0_amd64.deb
 fcheck --help
 ~~~
 
 **AppImage**
 
 ~~~sh
-chmod +x fcheck-0.6.0-amd64.AppImage
-./fcheck-0.6.0-amd64.AppImage --help
+chmod +x fcheck-0.8.0-amd64.AppImage
+./fcheck-0.8.0-amd64.AppImage --help
 ~~~
 
-Without FUSE, use `./fcheck-0.6.0-amd64.AppImage --appimage-extract-and-run --help`. Run this CLI tool in a terminal. Use `fcheck check --help` for verification options and `fcheck --version` for the version.
+Without FUSE, use `./fcheck-0.8.0-amd64.AppImage --appimage-extract-and-run --help`. Run this CLI tool in a terminal. Use `fcheck check --help` for verification options and `fcheck --version` for the version.
 
 ## Quick start
 
@@ -53,7 +53,29 @@ cargo run --release --locked -- check examples/mixed/proof.md --json
 | Linux and macOS | `./target/release/fcheck check examples/basic/proof.md` |
 | Windows PowerShell | `.\target\release\fcheck.exe check .\examples\basic\proof.md` |
 
-By default fcheck reads `conditions.md` next to the proof. Use `--conditions FILE` to specify another file or `-` to read the proof from standard input. Exit code `0` means verified, `1` means verification failed and `2` indicates an input or command error. Rust callers can use `fcheck::check(conditions, proof)` with two Markdown strings to obtain a `serde_json::Value`.
+Run `fcheck check` to find the nearest proof (prefer `proof.fcheck` over `proof.md` in the same directory) in the current directory or its parents. A bare filename such as `draft.md` follows the same search. fcheck looks for the nearest matching `conditions.fcheck` or `conditions.md` starting in the proof’s directory, or the current directory for standard input (`-`). A proof path such as `./proof.md` and any `--conditions FILE` are used exactly as given. Exit code `0` means verified, `1` means verification failed and `2` indicates an input or command error. Rust callers can use `fcheck::check(conditions, proof)` with two Markdown strings to obtain a `serde_json::Value`.
+
+Use `--audit` to inspect explicit references and duplicate premises, and `--baseline FILE` to compare against reviewed conditions. Run `fcheck check examples/mixed/proof.md --html > report.html` for a linked offline report.
+
+## v0.8 Products and multiple sums
+
+Start the conditions with `PARAM k`. Use `PROD from=Stage` to multiply each side of an equation family over its range. Nest `\sum` to aggregate channel pairs. Run `fcheck check examples/aggregates/proof.fcheck --no-export` with the cascade [conditions](examples/aggregates/conditions.fcheck) and [proof](examples/aggregates/proof.fcheck).
+
+## v0.7 Engineering equations and sign constraints
+
+In ordinary mode, use `SIGN` for sign constraints, `DIV` and `MUL` to divide or multiply both sides by a nonzero factor, and `BOUND` for comparisons. Run `fcheck check examples/resistance/proof.fcheck --no-export` to replay the series flow resistance [conditions](examples/resistance/conditions.fcheck) and [derivation](examples/resistance/proof.fcheck).
+
+## Plain text and Markdown export
+
+Run `fcheck check examples/plain/proof.fcheck` with the example [conditions](examples/plain/conditions.fcheck) and [proof](examples/plain/proof.fcheck). This Lean-inspired format uses the same Rust checker and requires no Lean installation. Write one statement per line using the existing mathematical syntax and rules. Start a comment line with `--`.
+
+~~~text
+-- Substitute the pressure drop and isolate the outlet pressure.
+Step1 : p-q=2*h := by SUBST from=Balance using=Loss
+Step2 : q=p-2*h := by ALGEBRA from=Step1
+~~~
+
+After verification succeeds, each `.fcheck` input produces a checkable sibling `.md` file. Files with the generated header are refreshed. Remove the header or save a copy before editing. Unmarked files block export. Failed checks leave previous exports unchanged. Use `--no-export` in CI or read-only directories. JSON lists output paths under `markdown` and reports source line numbers. Standard input uses Markdown.
 
 ## Examples
 
@@ -76,7 +98,7 @@ To prepare a derivation with an AI assistant, attach the [writing standard](docs
 
 Open **Issues → New issue** on GitHub and choose a bug report or feature request in English or Chinese. For a wrong verdict, include sanitized input files, the command, version, operating system, expected result and JSON report. Remove credentials and unpublished data before posting.
 
-Open **Pull requests → New pull request** to propose a change. Use the [bilingual PR template](.github/PULL_REQUEST_TEMPLATE.md). The [main workflow](.github/workflows/build.yml) runs on Linux and Windows. A separate [macOS workflow](.github/workflows/macos.yml) runs the same tests. Both run on PRs, branch pushes and version tags. Each can be started manually. Check **Actions** for logs and downloads. PR jobs have read-only repository permissions.
+Open **Pull requests → New pull request** to propose a change. Use the [bilingual PR template](.github/PULL_REQUEST_TEMPLATE.md). The [main workflow](.github/workflows/build.yml) runs on Linux and Windows. A separate [macOS workflow](.github/workflows/macos.yml) runs the same tests. Both run on PRs, branch pushes and tags. Each can be started manually. Check **Actions** for logs and downloads. PR jobs have read-only repository permissions.
 
 ## Tests and packaging
 
@@ -111,15 +133,16 @@ docker build -t fcheck:local .
 docker run --rm --network none -v "$PWD:/data:ro" fcheck:local check /data/examples/basic/proof.md
 ~~~
 
-The container runs as an unprivileged user and needs read access to the mounted files. For published images use `ghcr.io/owner/repository:0.6.0` with your lowercase repository path and a published version. Private packages require GHCR authentication.
+The container runs as an unprivileged user and needs read access to the mounted files. For published images use `ghcr.io/owner/repository:0.8.0` with your lowercase repository path and a published version. Private packages require GHCR authentication.
 
 After Linux and Windows tests and both Linux package checks pass, Linux retests the extracted source archive and builds and smoke-tests the container. The main workflow never waits for a macOS runner.
 
-**macOS downloads.** The independent workflow adds a tested macOS archive and its own `.tar.gz.sha256` file to the matching release. Use `shasum -a 256 -c fcheck-aarch64-apple-darwin.tar.gz.sha256` for Apple Silicon. If a hosted runner is unavailable, open **Actions → macOS tests and archive → Run workflow**, select the version tag and try another runner. The default is `macos-15` (Apple Silicon). Choose `macos-26` for another Apple Silicon image or `macos-15-intel` for an Intel build. Branch runs only produce Actions artifacts. If only the attachment step timed out, retry that job after the main release completes. Keep macOS checks optional in branch protection if runner availability should not block merges.
+**macOS downloads.** The independent workflow adds a tested macOS archive and its own `.tar.gz.sha256` file to the matching release. Use `shasum -a 256 -c fcheck-0.8.0-aarch64-apple-darwin.tar.gz.sha256` for Apple Silicon. If a hosted runner is unavailable, open **Actions → macOS tests and archive → Run workflow**, select the version tag and try another runner. The default is `macos-15` (Apple Silicon). Choose `macos-26` for another Apple Silicon image or `macos-15-intel` for an Intel build. Branch runs only produce Actions artifacts. If only the attachment step timed out, retry that job after the main release completes. Keep macOS checks optional in branch protection if runner availability should not block merges.
 
-- **Publish on GitHub.** In **Releases → Draft a new release**, select a tag matching the Cargo version, such as `v0.6.0`, and click **Publish release**. After verifying the tagged commit, the workflow attaches Linux and Windows executable archives, four Linux packages, the source ZIP and `SHA256SUMS`. It keeps your title and notes. Saving a draft does not trigger an upload.
-- **Backfill an existing release.** Earlier publication events do not replay automatically. Go to **Actions → Test and release → Run workflow**, select the default branch and enter the existing version tag in `release_tag`. Leave it blank for tests only. Complete sets are skipped. Partial filename conflicts stop the upload to prevent mixing builds.
-- **Push a version tag.** Pushing a trusted tag matching the Cargo version creates the release if missing. Only a version tag push publishes the tested image to GHCR under the version and `sha-<commit>` tags. It leaves `latest` unchanged. The release job needs `contents: write` and the image job needs `packages: write`.
+- **Version source.** The workflow reads `fcheck version` for the release title, packages, source archive and image. The Git tag identifies the source commit and release page. For example, a tag called `v1.0` pointing to program version `0.8.0` produces a release titled `fcheck 0.8.0`.
+- **Automatic updates.** Publishing a GitHub Release updates its title and a bilingual section containing GitHub-generated changes, the build commit, downloads and checksum instructions. Text outside that section and unrelated attachments are preserved. Reruns fill missing assets, replace changed build outputs with matching names and upload `SHA256SUMS` last. Drafts are skipped and prerelease status is preserved.
+- **Backfill.** Previous events do not replay automatically. Under **Actions → Test and release → Run workflow**, select the default branch and enter the existing tag, such as `v1.0` or `test`, in `release_tag`. Leave it blank for tests only. Repeat in the independent macOS workflow for Mac downloads. The tag must still point to the tested commit at upload time.
+- **Publication rights.** Any tag push starts publication and creates a missing release. Restrict tag creation to trusted maintainers. Only tag pushes publish GHCR images under the program version and `sha-<commit>`, leaving `latest` unchanged. Reusing a program version may update that image. PRs and branch pushes run checks only.
 
 ## Documentation
 

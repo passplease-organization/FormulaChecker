@@ -186,6 +186,7 @@ struct Domains {
     sizes: Map<String, i32>,
     orders: Set<(String, String)>,
     nz: Names,
+    signs: Map<String, u8>,
     active: Names,
     cached: Option<(Names, Vec<State>)>,
 }
@@ -239,7 +240,12 @@ impl Domains {
             let mut next = vec![];
             for w in states {
                 for v in self.values(x) {
-                    if v == 0 && self.nz.contains(x) {
+                    if (v == 0 && self.nz.contains(x))
+                        || self
+                            .signs
+                            .get(x)
+                            .map_or(false, |mask| !signs::allowed(*mask, v))
+                    {
                         continue;
                     }
                     if self.orders.iter().any(|(a, b)| {
@@ -345,6 +351,14 @@ impl Domains {
                     self.orders.extend(extra);
                 }
             }
+            "SIGN" => {
+                syntax(
+                    base && !indexed && m.len() == 2,
+                    "SIGN 仅用于普通模式条件文件，无附加参数",
+                )?;
+                let (name, mask) = k.sign_condition(s)?;
+                self.signs.insert(name, mask);
+            }
             "NONZERO" => {
                 syntax(
                     !indexed || rx!(r"^[A-Za-z]\s*\\neq?\s*0$").is_match(s),
@@ -407,7 +421,7 @@ impl Dispatcher {
         let indexed = self.indexed;
         let common = &mut self.common;
         let domains = &mut self.domains;
-        if matches!(rule.as_str(), "DECLARE" | "NONZERO" | "ORDER")
+        if matches!(rule.as_str(), "DECLARE" | "NONZERO" | "ORDER" | "SIGN")
             || indexed && matches!(rule.as_str(), "PARAM" | "ARRAY")
         {
             return domains.declare(common, &mut m, &s, base, indexed);
@@ -429,7 +443,10 @@ impl Dispatcher {
             r"\\(?:begin\{cases\}|end\{cases\}|operatorname\{(?:sgn|drop)\}|mathrm\{(?:def|d)\})"
         )
         .replace_all(&s, " ");
-        for t in token().find_iter(&expressions) {
+        for t in token()
+            .find_iter(&expressions)
+            .chain(token().find_iter(get(&m, "factor")))
+        {
             let x = clean(t.as_str());
             if matches!(
                 common.symbols.get(&x).map(|a| a.1.as_str()),
@@ -440,7 +457,8 @@ impl Dispatcher {
         }
         let exact = |r: &str| {
             matches!(r, "ALGEBRA" | "ADD" | "SUB" | "SUBST")
-                || indexed && matches!(r, "SUM" | "AT" | "CHAIN")
+                || !indexed && matches!(r, "MUL" | "DIV")
+                || indexed && matches!(r, "SUM" | "PROD" | "AT" | "CHAIN")
         };
         if cases.is_some() || sign().is_match(&s) {
             syntax(
@@ -467,7 +485,11 @@ impl Dispatcher {
             m.insert("rule".into(), via);
         }
 
+        if let Some(factor) = m.get("factor") {
+            row["factor"] = json!(factor);
+        }
         let deps = dependencies(&m)?;
+        row["references"] = json!(deps);
         let mut release = Names::new();
         if merge {
             syntax(
@@ -659,7 +681,8 @@ pub(super) fn dynamic(rows: Vec<Row>, result: &mut Value, row: &mut Value) -> R<
     };
     let mut ids = Names::new();
     result["peak_branches"] = json!(1);
-    for input in rows {
+    let total = rows.len();
+    for (i, input) in rows.into_iter().enumerate() {
         let label = get(&input.m, "id");
         *row = json!({"file":if input.base{"条件"}else{"推导"},"line":input.line,"label":label,"rule":get(&input.m,"rule"),"formula":input.s});
         syntax(
@@ -671,11 +694,39 @@ pub(super) fn dynamic(rows: Vec<Row>, result: &mut Value, row: &mut Value) -> R<
                 row["range"] = json!(range);
             }
         }
+        if let Some(when) = input.m.get("when") {
+            row["when"] = json!(when);
+        }
+        let trailing_split = i + 1 == total && get(&input.m, "rule") == "SPLIT";
         let outcome = dispatcher.apply(input, row);
         result["peak_branches"] = json!(dispatcher.peak);
         outcome?;
+        require(!trailing_split, "SPLIT 只展开工况，推导末尾缺少核验步骤")?;
         result["steps"].as_array_mut().unwrap().push(row.take());
     }
+    // Explicit references only. Domain facts can be consumed implicitly.
+    let steps = result["steps"].as_array().unwrap();
+    let used: Set<_> = steps
+        .iter()
+        .flat_map(|step| step["references"].as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .collect();
+    let mut seen = Map::new();
+    let mut duplicates = Vec::new();
+    let mut unreferenced = Vec::new();
+    for step in steps.iter().filter(|step| step["rule"] == "AXIOM") {
+        let label = step["label"].as_str().unwrap();
+        if !used.contains(label) {
+            unreferenced.push(label);
+        }
+        let key = (step["formula"].as_str(), step["range"].as_str());
+        let first = seen.entry(key).or_insert(label);
+        if *first != label {
+            duplicates.push([*first, label]);
+        }
+    }
+    let audit = json!({"unreferenced_axioms":unreferenced,"duplicate_axioms":duplicates});
+    result["audit"] = audit;
     let domains = dispatcher.domains;
     result["branches"] = json!(domains.states().len());
     result["branch_conditions"] = json!(domains

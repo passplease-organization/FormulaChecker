@@ -1,0 +1,7 @@
+-- 管段入口与出口压力，压降和局部损失均按压力量纲计。
+P : p := by DECLARE dim=ML^-1T^-2
+Q : q := by DECLARE dim=ML^-1T^-2
+D : d := by DECLARE dim=ML^-1T^-2
+H : h := by DECLARE dim=ML^-1T^-2
+Balance : p-q=d := by AXIOM
+Loss : d=2*h := by AXIOM

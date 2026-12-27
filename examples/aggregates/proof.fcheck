@@ -1,0 +1,10 @@
+-- 整体增益可以按两类因子分别连乘。零增益也允许。
+Cascade : \prod_{i=1}^{k}(G_i)=\prod_{i=1}^{k}(A_i)*\prod_{i=1}^{k}(B_i) := by PROD from=Stage
+Last : \prod_{i=1}^{k}(G_i)=\prod_{i=1}^{k-1}(G_i)*G_k := by ALGEBRA
+Head : \prod_{i=1}^{k}(G_i)=G_1*\prod_{i=2}^{k}(G_i) := by ALGEBRA
+-- 对两组通道的全部配对求和。
+Each : \sum_{j=1}^{k}(A_i*B_j)=A_i*\sum_{j=1}^{k}(B_j) := by ALGEBRA range=1..k
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{k}(A_i*B_j))=\sum_{i=1}^{k}(A_i)*\sum_{j=1}^{k}(B_j) := by SUM from=Each
+Swap : \sum_{i=1}^{k}(\sum_{j=1}^{k}(A_i*B_j))=\sum_{j=1}^{k}(\sum_{i=1}^{k}(A_i*B_j)) := by ALGEBRA
+-- 每级还有相同的比例系数时，整体比例为该系数的 k 次幂。
+Scaled : \prod_{i=1}^{k}(2*G_i)=2^k*\prod_{j=1}^{k}(G_j) := by ALGEBRA

@@ -1,4 +1,4 @@
-# fcheck 0.6 writing standard
+# fcheck 0.8 writing standard
 
 **English** · [简体中文](writing-standard.zh-CN.md)
 
@@ -8,7 +8,7 @@ Use these instructions to produce a derivation that a person can review and fche
 
 List any assumptions you added or changed, especially flow direction, zero cases, nonzero denominators, geometry and approximations. Keep the intended conclusion and equivalent reformulations out of the assumptions.
 
-Return two complete UTF-8 Markdown files, **conditions.md** and **proof.md**, each in its own Markdown code fence for copying. Save only the contents inside each fence. Put declarations, domain conditions and initial equations in the first file. In the second, explain the justification before each step and perform one recognizable operation per step.
+Return two complete UTF-8 Markdown files, **conditions.md** and **proof.md**, each in its own Markdown code fence for copying. Save only the contents inside each fence. Keep `fcheck:` outside code fences in the saved files. Never end with SPLIT. Use MERGE to claim a conclusion across cases. Put declarations, domain conditions and initial equations in the first file. In the second, explain the justification before each step and perform one recognizable operation per step.
 
 List anything left unchecked. If information is missing, give a complete verifiable prefix and identify the missing conditions. Only report a pass if you actually ran fcheck. When revising a failure, inspect the file, label, line, branch and reason in `first_error`. Preserve existing labels, symbols and domains wherever possible.
 
@@ -77,7 +77,7 @@ $$
 $$
 ~~~
 
-Declare Q first. SPLIT lists variables such as `Q,q_i`. Use -1, 0 and 1 as sign codes. Nonzero continuous values retain their symbolic magnitude. CASE with `when=Q:-1 from=A` checks the negative branch. Use `via=ADD`, SUB, SUBST or the default ALGEBRA. Global symbolic branches may also use SUM, AT and CHAIN.
+Declare Q first. SPLIT lists variables such as `Q,q_i`. Use -1, 0 and 1 as sign codes. Nonzero continuous values retain their symbolic magnitude. CASE with `when=Q:-1 from=A` checks the negative branch. Use `via=ADD`, SUB, SUBST or the default ALGEBRA. Global symbolic branches may also use SUM, PROD, AT and CHAIN.
 
 For MERGE use `over=all from=Neg,Zero,Pos` or release specific variables with `over=Q`. Every state must match exactly one source and the residual must agree up to sign. Cite the merged label after release. For local flow, check each sign of `q_i` in the family, merge with `over=q_i range=1..k` and keep `\sgn(q_i)` inside the sum. A global sign and a local sign are distinct.
 
@@ -133,3 +133,47 @@ $$
 ~~~
 
 Before delivery, check labels, dimensions, zero cases, endpoints, empty sums and branch scope. Run `fcheck check proof.md --json` and preserve any failing report.
+
+## Plain text and Markdown export
+
+Run `fcheck check examples/plain/proof.fcheck` with the example [conditions](../examples/plain/conditions.fcheck) and [proof](../examples/plain/proof.fcheck). This Lean-inspired format uses the same Rust checker and requires no Lean installation. Write one statement per line using the existing mathematical syntax and rules. Start a comment line with `--`.
+
+~~~text
+-- Substitute the pressure drop and isolate the outlet pressure.
+Step1 : p-q=2*h := by SUBST from=Balance using=Loss
+Step2 : q=p-2*h := by ALGEBRA from=Step1
+~~~
+
+After verification succeeds, each `.fcheck` input produces a checkable sibling `.md` file. Files with the generated header are refreshed. Remove the header or save a copy before editing. Unmarked files block export. Failed checks leave previous exports unchanged. Use `--no-export` in CI or read-only directories. JSON lists output paths under `markdown` and reports source line numbers. Standard input uses Markdown.
+
+## v0.7 Engineering equations and sign constraints
+
+In ordinary mode, use `SIGN` for sign constraints, `DIV` and `MUL` to divide or multiply both sides by a nonzero factor, and `BOUND` for comparisons. Run `fcheck check examples/resistance/proof.fcheck --no-export` to replay the series flow resistance [conditions](../examples/resistance/conditions.fcheck) and [derivation](../examples/resistance/proof.fcheck).
+
+~~~text
+Total : R+S>0 := by BOUND
+FlowRate : Q=p/(R+S) := by DIV from=Balance factor=R+S
+Forward : Q>0 := by BOUND from=FlowRate
+Power : p*Q=p^2/(R+S) := by MUL from=FlowRate factor=p
+~~~
+
+- In the conditions file, `SIGN` compares a declared continuous base scalar against zero, as in `R>0` or `S >= 0`. Strict and weak comparisons include `\ge` and `\le`. The constraint filters reachable branches while preserving magnitude. Nonnegative values can still be zero.
+- `DIV from=A factor=R+S` divides both sides by the entire expression `R+S`. Use `MUL` for multiplication. Write the factor without spaces. Both operations check dimensions and domains and require a nonzero factor for reversibility. For example, `CASE when=Q:1 via=DIV from=A factor=Q` divides in the positive-flow branch.
+- `BOUND` checks dimensions and denominators, then uses sign combinations, integer powers and cancellation after clearing denominators. With `from=A`, the entire left operand must match one side of A. The checker compares the other side against the right operand. This standalone check introduces no assumption or reusable equation. A nonnegative S alone cannot establish R+S>R.
+- All four rules are limited to ordinary mode. General inequalities and consistency of assumptions remain outside the checker’s scope.
+
+## v0.8 Products and multiple sums
+
+Start the conditions with `PARAM k`. Use `PROD from=Stage` to multiply each side of an equation family over its range. Nest `\sum` to aggregate channel pairs. Run `fcheck check examples/aggregates/proof.fcheck --no-export` with the cascade [conditions](../examples/aggregates/conditions.fcheck) and [proof](../examples/aggregates/proof.fcheck).
+
+~~~text
+Cascade : \prod_{i=1}^{k}(G_i)=\prod_{i=1}^{k}(A_i)*\prod_{i=1}^{k}(B_i) := by PROD from=Stage
+Each : \sum_{j=1}^{k}(A_i*B_j)=A_i*\sum_{j=1}^{k}(B_j) := by ALGEBRA range=1..k
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{k}(A_i*B_j))=\sum_{i=1}^{k}(A_i)*\sum_{j=1}^{k}(B_j) := by SUM from=Each
+Scaled : \prod_{i=1}^{k}(2*G_i)=2^k*\prod_{j=1}^{k}(G_j) := by ALGEBRA
+~~~
+
+- Verification covers every positive integer k. Parenthesize each body. Bind distinct lowercase letters over independent ranges chosen from `0..k`, `1..k`, `2..k`, `0..k-1` and `1..k-1`. At most eight bindings may be active, counting the free family index i. Shadowed, unbound and out-of-range indices are rejected.
+- Inner sums may use outer indices. The checker can verify rectangular sum interchange, separation of factors, counts, telescoping and boundary corrections. A family may contain a sum before applying `SUM` to the whole family. Dependent limits, multiple size parameters and two-dimensional arrays remain unsupported.
+- `PROD` takes a complete family and produces an equation without range. Product terms must be dimensionless. Zero factors are allowed and are never cancelled. At k=1, `2..k` and `1..k-1` have empty sum 0 and empty product 1. Supported transformations include separating factors, extracting the first or last term and simple reindexing. Index-free scalar expressions allow `^k` or `^{k+1}`. Inner products cannot depend on outer indices.
+- `SUBST` can apply a family inside a matching binding range. Merge local cases before applying `SUM` or `PROD` across the family. Identities beyond the supported normalization rules are rejected.

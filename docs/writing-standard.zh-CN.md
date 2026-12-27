@@ -1,4 +1,4 @@
-# fcheck 0.6 推导写作规范
+# fcheck 0.8 推导写作规范
 
 [English](writing-standard.md) · **简体中文**
 
@@ -7,7 +7,7 @@
 ## 1. 交付约定
 
 1. 首先列出你新加或更改的假设，尤其是符号方向、流量为零、分母非零、几何范围和近似。没有变化就写“未新增假设”。人和 AI 都可以提出条件，但不可将待证目标或等价改写塞进条件文件。
-2. 输出两份完整 UTF-8 纯文本，先 conditions.md，后 proof.md。用文件名作标题，每个文件单独放在一个 markdown 代码围栏中，方便用户复制。保存时只复制围栏内部。文件内的公式不得再包任何代码围栏。
+2. 输出两份完整 UTF-8 纯文本，先 conditions.md，后 proof.md。用文件名作标题，每个文件单独放在一个 markdown 代码围栏中，方便用户复制。保存时只复制围栏内部。保存后的文件中，公式和 fcheck: 指令不得包在代码围栏内。推导不能以 SPLIT 结束。跨分支结论须用 MERGE 核验。
 3. conditions.md 是唯一条件来源，依次写声明、定义域条件和基础关系。proof.md 从第一步写到最后一步，不能用省略号代替步骤。每步前用一句中文说明依据。每个公式只做一个可识别的操作。
 4. 最后用正文列出未核验内容和原因。缺资料时给出可核验的完整前缀，列出待补的条件。没有真正执行 fcheck，写“尚未运行核验”。不虚构日志或承诺通过。
 5. 用户提供失败报告时，先定位 first_error 的文件、标签、行号、分支和原因。修订时保持已有符号与标签稳定，重新输出受影响文件的完整内容。不要为通过而悄悄改变问题或定义域。
@@ -79,7 +79,7 @@ $$
 ~~~
 
 - SPLIT 的数学块列出要展开的变量，如 Q,q_i。正、零、负分别用 1、0、-1 表示状态。连续量本身不会被替换为正负一。
-- CASE when=Q:-1 from=A 在指定分支核验。多个条件写 when=Q:-1,x:0。默认 via=ALGEBRA，可选 ADD、SUB、SUBST。全局工况还可在符号模式下使用 SUM、AT、CHAIN。
+- CASE when=Q:-1 from=A 在指定分支核验。多个条件写 when=Q:-1,x:0。默认 via=ALGEBRA，可选 ADD、SUB、SUBST。全局工况还可在符号模式下使用 SUM、PROD、AT、CHAIN。
 - MERGE over=all from=Neg,Zero,Pos 提交统一等式。每个工况必须命中恰好一条依据，待核验的残差需与该依据一致或相反。只合并一个变量时写 over=Q。合并后引用统一标签，不能再引用已释放的局部结论。
 - 各段方向不同，用 CASE when=q_i:1 range=1..k 等分别核验当前项，然后 MERGE over=q_i range=1..k 合并成带 \sgn(q_i) 的方程族，再 SUM。不能把 \sgn(q_i) 提到求和号外。全局 \sgn(Q) 与各段局部符号不同。
 
@@ -141,5 +141,49 @@ $$
 - 所有符号先声明、量纲一致、标签唯一、引用方向正确，原始条件与新添假设分开说明。
 - 所有大公式均有指令。没有把未证关系标成公理、把定义当定理或通过缩小定义域绕过问题。
 - 零值、边界、空和、分母和分支作用域已核对。没有把浮点试算当成证明。
-- 严格渐近误差、积分、任意不等式、嵌套求和、一般递推或不受支持的语法单独列为“未核验”，不要创造指令。
+- 严格渐近误差、积分、任意不等式、依赖外层指标的求和上限、一般递推或不受支持的语法单独列为“未核验”，不要创造指令。
 - 若用户可运行命令，请提供 fcheck check proof.md --json。执行失败时保留原始日志和两份输入，便于复核。
+
+## 纯文本推导与 Markdown 导出
+
+运行 `fcheck check examples/plain/proof.fcheck` 试用 [条件](../examples/plain/conditions.fcheck) 和 [推导](../examples/plain/proof.fcheck)。这是借鉴 Lean 写法的独立格式，使用同一个 Rust 内核，无需安装 Lean。每行写一条公式，沿用现有公式语法和规则。整行注释以 `--` 开头。
+
+~~~text
+-- 代入总压降，再整理得到出口压力。
+Step1 : p-q=2*h := by SUBST from=Balance using=Loss
+Step2 : q=p-2*h := by ALGEBRA from=Step1
+~~~
+
+通过后，每份 `.fcheck` 输入在原目录生成同名 `.md`，可重新核验。保留首行生成标记的文件会被更新，手工编辑前请删除标记或另存。遇到无标记文件会停止导出。核验失败时旧文件保持原样。只读目录或 CI 请加 `--no-export`。JSON 的 `markdown` 列出导出路径，行号仍指源文件。标准输入按 Markdown 读取。
+
+## v0.7 工程等式与符号范围
+
+在普通模式下，用 `SIGN` 声明正负范围，`DIV` 和 `MUL` 核验等式两边同除或同乘非零因子，`BOUND` 检查大小关系。运行 `fcheck check examples/resistance/proof.fcheck --no-export` 查看串联流阻的[条件](../examples/resistance/conditions.fcheck)和[推导](../examples/resistance/proof.fcheck)。
+
+~~~text
+Total : R+S>0 := by BOUND
+FlowRate : Q=p/(R+S) := by DIV from=Balance factor=R+S
+Forward : Q>0 := by BOUND from=FlowRate
+Power : p*Q=p^2/(R+S) := by MUL from=FlowRate factor=p
+~~~
+
+- 条件文件中的 `SIGN` 只允许已声明的连续基础量与 0 比较，如 `R>0` 和 `S >= 0`。支持严格与非严格比较，含 `\ge`、`\le`。它限制可达工况，保留量的大小。非负仍可能为零。
+- `DIV from=A factor=R+S` 表示同除整个因子 `R+S`，`MUL` 表示同乘。因子用无空格的表达式，量纲和定义域必须有效。为保持变形可逆，两条规则都要求非零依据。可用 `CASE when=Q:1 via=DIV from=A factor=Q` 在正流量工况内相除。
+- `BOUND` 先检查量纲与分母，再根据符号组合、整数幂和通分消项核验比较。指定 `from=A` 时，比较左侧必须完整匹配 A 的一侧，程序用另一侧检验大小。结果只核验本行，不引入新假设或可引用等式。条件不足时拒绝，例如只知 S 非负不能证明 R+S>R。
+- 四条规则仅支持普通模式。没有对任意不等式或条件一致性的通用判定。
+
+## v0.8 连乘与多重求和
+
+以 `PARAM k` 开始条件文件。用 `PROD from=Stage` 对方程族两边分别取积，用嵌套的 `\sum` 表达多组通道的配对总和。运行 `fcheck check examples/aggregates/proof.fcheck --no-export` 查看串联系统的[条件](../examples/aggregates/conditions.fcheck)和[推导](../examples/aggregates/proof.fcheck)。
+
+~~~text
+Cascade : \prod_{i=1}^{k}(G_i)=\prod_{i=1}^{k}(A_i)*\prod_{i=1}^{k}(B_i) := by PROD from=Stage
+Each : \sum_{j=1}^{k}(A_i*B_j)=A_i*\sum_{j=1}^{k}(B_j) := by ALGEBRA range=1..k
+Pairs : \sum_{i=1}^{k}(\sum_{j=1}^{k}(A_i*B_j))=\sum_{i=1}^{k}(A_i)*\sum_{j=1}^{k}(B_j) := by SUM from=Each
+Scaled : \prod_{i=1}^{k}(2*G_i)=2^k*\prod_{j=1}^{k}(G_j) := by ALGEBRA
+~~~
+
+- 对所有正整数 k 核验。每层用圆括号包住计算体，指标用不同的小写字母。范围可独立选 `0..k`、`1..k`、`2..k`、`0..k-1` 或 `1..k-1`。方程族的自由指标 i 也占一层，共至多 8 层。禁止遮蔽已声明名称、引用未绑定指标或下标越界。
+- 求和允许内层引用外层指标。可以核验矩形范围的换序、分离因子、常数计数、望远镜消项和首尾修正。方程族内部可以写求和，再用 `SUM` 对整个方程族求和。暂不支持随外层指标变化的上下界、多个独立规模参数或二维数组。
+- `PROD` 需要完整方程族，结果不带 range。连乘项须无量纲。允许零因子，不约去可能为零的项。k=1 时 `2..k` 和 `1..k-1` 的空和为 0、空积为 1。可核验乘法拆分、首项或尾项提取、简单下标平移。无指标标量表达式可用 `^k` 或 `^{k+1}`。内层连乘不能依赖外层指标。
+- `SUBST` 可用范围相同的方程族替换对应绑定层内的项。逐项局部工况必须先合并，才能跨项执行 `SUM` 或 `PROD`。形式化简无法确认的等式会被拒绝。

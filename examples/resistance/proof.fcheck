@@ -1,0 +1,7 @@
+-- 附加阻力可为零，总阻力仍为正。
+Total : R+S>0 := by BOUND
+Compare : R+S>=R := by BOUND
+-- 解出流量，核验流量表达式为正，再同乘压降得到功率关系。
+FlowRate : Q=p/(R+S) := by DIV from=Balance factor=R+S
+Forward : Q>0 := by BOUND from=FlowRate
+Power : p*Q=p^2/(R+S) := by MUL from=FlowRate factor=p

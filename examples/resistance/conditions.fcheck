@@ -1,0 +1,9 @@
+-- 压降 p、体积流量 Q 及两段串联的线性流阻。
+Pressure : p := by DECLARE dim=ML^-1T^-2
+Flow : Q := by DECLARE dim=L^3T^-1
+Main : R := by DECLARE dim=ML^-4T^-1
+Extra : S := by DECLARE dim=ML^-4T^-1
+Drive : p>0 := by SIGN
+MainPositive : R>0 := by SIGN
+ExtraPassive : S >= 0 := by SIGN
+Balance : p=(R+S)*Q := by AXIOM

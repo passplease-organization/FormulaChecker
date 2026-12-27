@@ -53,8 +53,11 @@ class IndexedTests(unittest.TestCase):
         for s in ['q_0=q_0','q_{k+1}=q_{k+1}',r'\sum_{i=1}^{k}(q_{i-1})=B']:
             self.verify(block('ALGEBRA',s),C,'INVALID_STEP')
         for s in ['q_i=q_i',r'\sum_{i=1}^{k}(q_j)=B',r'\sum_{k=1}^{k}(q_k)=B',
-                  r'\sum_{i=2}^{k-1}(q_i)=B',r'\sum_{i=1}^{k}(\sum_{j=1}^{k}(q_j))=B']:
+                  r'\sum_{i=2}^{k-1}(q_i)=B',r'\sum_{i=1}^{k}(\sum_{i=1}^{k}(q_i))=B']:
             self.verify(block('ALGEBRA',s),C,'PARSE_ERROR')
+
+    def test_nested_sum_requires_a_valid_equality(self):
+        self.verify(block('ALGEBRA',r'\sum_{i=1}^{k}(\sum_{j=1}^{k}(q_j))=B'),C,'INVALID_STEP')
 
     def test_empty_possible(self):
         self.verify(block('ALGEBRA',r'\sum_{i=2}^{k}(1)=k-1'))

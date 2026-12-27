@@ -131,6 +131,24 @@ impl Kernel {
     }
     fn check_algebra(&self, m: &Meta, a: &E, b: &E) -> R<()> {
         let (p, q) = match get(m, "rule") {
+            "MUL" | "DIV" => {
+                syntax(
+                    m.contains_key("from") && m.contains_key("factor"),
+                    "同乘同除需要 from 和 factor",
+                )?;
+                let (l, r, _) = self.lookup(&m["from"])?;
+                let factor = self.parse(&m["factor"])?;
+                self.dim(&factor, None)?;
+                if !self.nz(&factor)? {
+                    return Err(("MISSING_CONDITION", "同乘同除需要已证非零的因子".into()));
+                }
+                let op = if m["rule"] == "MUL" { '*' } else { '/' };
+                let left = bin(op, l, factor.clone());
+                let right = bin(op, r, factor);
+                self.dim(&left, None)?;
+                self.dim(&right, None)?;
+                (left, right)
+            }
             "ADD" | "SUB" => {
                 let refs: Vec<_> = get(m, "from").split(',').collect();
                 syntax(refs.len() >= 2, "方程加减至少需要两个依据")?;
@@ -156,10 +174,15 @@ impl Kernel {
         };
         let residual = bin('-', self.specialize(a), self.specialize(b));
         let (x, y) = (self.specialize(&p), self.specialize(&q));
-        require(
-            same(&residual, &bin('-', x.clone(), y.clone()))? || same(&residual, &bin('-', y, x))?,
-            "等式两侧之差与依据不一致",
-        )
+        let expected = bin('-', x.clone(), y.clone());
+        if same(&residual, &expected)? || same(&residual, &bin('-', y, x))? {
+            return Ok(());
+        }
+        let mut message = "等式两侧之差与依据不一致".to_string();
+        if let Some(diff) = difference(&residual, &expected) {
+            message.push_str(&format!("，通分后残差分子（提交式减正向依据）为 {diff}"));
+        }
+        Err(("INVALID_STEP", message))
     }
     fn check_subst(&self, m: &Meta, a: &E, b: &E) -> R<()> {
         syntax(
@@ -265,6 +288,8 @@ impl Kernel {
     pub(super) fn step(&mut self, m: &Meta, s: &str, base: bool) -> R<()> {
         let rule = get(m, "rule");
         let fields = match rule {
+            "MUL" | "DIV" => "from factor",
+            "BOUND" => "from",
             "ORDER" | "NONZERO" | "AXIOM" | "DEFINE" | "DIFF" => "",
             "ADD" | "SUB" | "ALGEBRA" | "TRUNCATE" => "from",
             "DECLARE" => "dim kind arg",
@@ -297,10 +322,14 @@ impl Kernel {
                     .ok_or_else(|| ("PARSE_ERROR", r"应写为表达式 \ne 0".into()))?;
                 let a = self.parse(&s[..end.start()])?;
                 self.dim(&a, None)?;
-                require(!same(&a, &n(0))?, "恒为零的表达式不能声明非零")?;
+                require(
+                    !self.forced_zero(&a) && !same(&a, &n(0))?,
+                    "恒为零的表达式不能声明非零",
+                )?;
                 self.nonzero.insert(a);
                 return Ok(());
             }
+            "BOUND" => return self.bound(s, m.get("from")),
             "DIFF" => return self.check_diff(s),
             _ => (),
         }
@@ -352,7 +381,7 @@ impl Kernel {
             return self.check_truncate(m, &a, &b, &c[2], &c[3]);
         }
         match rule {
-            "ALGEBRA" | "ADD" | "SUB" => self.check_algebra(m, &a, &b)?,
+            "ALGEBRA" | "ADD" | "SUB" | "MUL" | "DIV" => self.check_algebra(m, &a, &b)?,
             "SUBST" => self.check_subst(m, &a, &b)?,
             _ => (),
         }

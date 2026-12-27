@@ -11,7 +11,7 @@ impl E {
     fn depth(&self) -> usize {
         match self {
             Bin(_, a, b) => 1 + a.depth().max(b.depth()),
-            F(_, a) | Pow(a, _) | Sum(_, a) => 1 + a.depth(),
+            F(_, a) | Pow(a, _) | Sum(_, _, a) | Product(_, _, a) => 1 + a.depth(),
             _ => 0,
         }
     }
@@ -33,7 +33,8 @@ impl E {
             Bin(op, x, y) => bin(*op, f(x), f(y)),
             Pow(x, p) => Pow(Box::new(f(x)), *p),
             F(t, x) => F(t.clone(), Box::new(f(x))),
-            Sum(b, x) => Sum(*b, Box::new(f(x))),
+            Sum(b, i, x) => Sum(*b, *i, Box::new(f(x))),
+            Product(b, i, x) => Product(*b, *i, Box::new(f(x))),
             _ => self.clone(),
         }
     }
@@ -41,7 +42,7 @@ impl E {
         f(self)
             && match self {
                 Bin(_, x, y) => x.all(f) && y.all(f),
-                Pow(x, _) | F(_, x) | Sum(_, x) => x.all(f),
+                Pow(x, _) | F(_, x) | Sum(_, _, x) | Product(_, _, x) => x.all(f),
                 _ => true,
             }
     }
@@ -137,6 +138,27 @@ impl Parser<'_> {
                     self.take()?;
                 }
                 let p = self.take()?;
+                // k is positive only in PARAM mode. Treat a fixed scalar power
+                // as repeated multiplication with no free array index.
+                if p == "k" && self.k.symbols.get("k").map(|v| v.1.as_str()) == Some("parameter") {
+                    syntax(
+                        a.all(|t| !matches!(t, Item(..) | Sum(..) | Product(..))),
+                        "k 次幂仅支持无指标的标量底数",
+                    )?;
+                    let lo = if braces && self.peek() == "+" {
+                        self.take()?;
+                        self.expect("1")?;
+                        0
+                    } else {
+                        1
+                    };
+                    if braces {
+                        self.expect("}")?;
+                    }
+                    syntax(self.peek() != "^", "连续幂必须加括号")?;
+                    a = Product((lo, 0), 'P', Box::new(a));
+                    continue;
+                }
                 let exp = p.parse::<u32>().unwrap_or(33);
                 syntax(
                     exp <= 32 && (braces || p.len() == 1),
@@ -230,16 +252,14 @@ impl Kernel {
                 return Ok(!same(&value, &n(0))?);
             }
         }
-        if self.nonzero.contains(a) {
+        if self.nonzero.contains(a) && !self.forced_zero(a) {
             return Ok(true);
         }
-        Ok(match a {
-            N(x) => !x.is_zero(),
-            Bin('*' | '/', x, y) => self.nz(x)? && self.nz(y)?,
-            Pow(x, _) => self.nz(x)?,
-            F(x, _) => x == r"\exp",
-            _ => false,
-        })
+        match a {
+            Bin('*' | '/', x, y) => Ok(self.nz(x)? && self.nz(y)?),
+            Pow(x, _) => self.nz(x),
+            _ => Ok(self.excludes_zero(a)),
+        }
     }
     pub(super) fn dim(&self, a: &E, fresh: Option<&str>) -> R<Dim> {
         Ok(match a {
@@ -251,7 +271,12 @@ impl Kernel {
                     self.arrays[x].0
                 }
             }
-            Sum(_, x) => self.dim(x, None)?,
+            Sum(_, _, x) => self.dim(x, None)?,
+            Product(_, _, x) => {
+                require(self.dim(x, None)? == ZERO, "连乘项必须无量纲")?;
+                ZERO
+            }
+            ProductKey(..) => ZERO,
             V(x) => {
                 let (d, kind, _) = &self.symbols[x];
                 require(
@@ -428,4 +453,43 @@ pub(super) fn same(a: &E, b: &E) -> R<bool> {
     let (p, q) = rational(a)?;
     let (x, y) = rational(b)?;
     Ok(mul(&p, &y)? == mul(&q, &x)?)
+}
+
+// Keep diagnostics bounded. Omit complex atoms rather than printing an ambiguous expression.
+pub(super) fn difference(actual: &E, expected: &E) -> Option<String> {
+    let (a, b) = rational(actual).ok()?;
+    let (c, d) = rational(expected).ok()?;
+    let diff = add(mul(&a, &d).ok()?, mul(&b, &c).ok()?, -1);
+    if diff.len() > 12 {
+        return None;
+    }
+    let mut text = String::new();
+    for (factors, coeff) in diff {
+        if factors.len() > 24 || coeff.numer().bits() > 256 {
+            return None;
+        }
+        let mut value = coeff.to_string();
+        if value.starts_with('-') {
+            text.push('-');
+            value.remove(0);
+        } else if !text.is_empty() {
+            text.push('+');
+        }
+        let mut terms = Vec::new();
+        if factors.is_empty() || value != "1" {
+            terms.push(value);
+        }
+        for factor in factors {
+            if let V(name) = factor {
+                terms.push(name)
+            } else {
+                return None;
+            }
+        }
+        text.push_str(&terms.join("*"));
+        if text.len() > 256 {
+            return None;
+        }
+    }
+    Some(text)
 }

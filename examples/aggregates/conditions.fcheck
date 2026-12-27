@@ -1,0 +1,6 @@
+-- k 级串联系统。A、B 为各级两个无量纲增益，G 为该级总增益。
+Count : k := by PARAM
+First : A := by ARRAY start=1 dim=1
+Second : B := by ARRAY start=1 dim=1
+Gain : G := by ARRAY start=1 dim=1
+Stage : G_i=A_i*B_i := by AXIOM range=1..k

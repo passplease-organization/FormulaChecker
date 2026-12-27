@@ -2,7 +2,7 @@ name: Test and release / 测试与发布
 on:
   push:
     branches: ['**']
-    tags: ['v*']
+    tags: ['**']
   pull_request:
   release:
     types: [published]
@@ -32,25 +32,26 @@ jobs:
           ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - id: resolve
         env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=''
+          if [[ -n "$REQUESTED_TAG" ]]; then git check-ref-format "refs/tags/$REQUESTED_TAG"; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "$REQUESTED_TAG" ]]; then
             [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] || { echo 'Run from the default branch / 请从默认分支运行'; exit 1; }
             tag="$REQUESTED_TAG"
-          elif [[ "$GITHUB_EVENT_NAME" == release || ( "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ) ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            tag="${RELEASE_TAG:-$GITHUB_REF_NAME}"
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
           fi
-          if [[ -n "$tag" ]]; then
-            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected vX.Y.Z / 需要版本标签'; exit 1; }
-            if [[ "$GITHUB_EVENT_NAME" != push ]]; then
-              test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
-            fi
+          if [[ -n "$tag" && "$GITHUB_EVENT_NAME" != push ]]; then
+            test "$(gh release view --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft -- "$tag")" = false
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
   tests:
     needs: source
@@ -75,6 +76,8 @@ jobs:
         shell: bash
         working-directory: target/release
         run: |
+          version="$(./fcheck version)"
+          version="${version#fcheck }"
           host="$(rustc -vV | awk '/^host:/ {print $2}')"
           test -n "$host"
           # Use the license from the tagged commit, including for historical builds.
@@ -84,9 +87,9 @@ jobs:
             files+=(LICENSE)
           fi
           if [[ "$RUNNER_OS" == Windows ]]; then
-            python -m zipfile -c "fcheck-$host.zip" fcheck.exe "${files[@]}"
+            python -m zipfile -c "fcheck-$version-$host.zip" fcheck.exe "${files[@]}"
           else
-            tar -czf "fcheck-$host.tar.gz" fcheck "${files[@]}"
+            tar -czf "fcheck-$version-$host.tar.gz" fcheck "${files[@]}"
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -144,17 +147,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Check version and tag / 校验版本与标签
+      - name: Read executable version / 读取程序版本
         id: meta
-        env:
-          TAG: ${{ needs.source.outputs.tag }}
         run: |
           version="$(cargo run --release --locked -- version)"
           version="${version#fcheck }"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ -n "$TAG" ]]; then
-            [[ "$TAG" == "v$version" ]] || { echo 'Tag does not match the program version'; exit 1; }
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build and test the source archive / 打包并复测源码
         env:
@@ -185,10 +183,10 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
       - name: Save the tested image for publication / 保存已测镜像
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         run: docker save fcheck:verified | gzip -1 > dist/image.tar.gz
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: verified-image
           path: dist/image.tar.gz
@@ -199,7 +197,7 @@ jobs:
   publish:
     name: Publish to GHCR / 发布容器镜像
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -233,61 +231,38 @@ jobs:
       cancel-in-progress: false
     env:
       TAG: ${{ needs.source.outputs.tag }}
+      SOURCE_SHA: ${{ needs.source.outputs.sha }}
+      VERSION: ${{ needs.build.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      # Use the workflow revision for the publisher, even when rebuilding an old release.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
       - uses: actions/download-artifact@v4
         with:
           pattern: fcheck-*
           path: release
           merge-multiple: true
-      - name: Verify downloads / 确认 Linux、Windows 程序与源码齐全
+      - name: Verify downloads / 校验程序与源码
         working-directory: release
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          test "$TAG" = "v$VERSION"
           sha256sum -c "fcheck-$VERSION-source.zip.sha256"
-          test -s fcheck-*-unknown-linux-gnu.tar.gz
-          test -s fcheck-*-pc-windows-msvc.zip
+          test -s "fcheck-$VERSION-"*-unknown-linux-gnu.tar.gz
+          test -s "fcheck-$VERSION-"*-pc-windows-msvc.zip
           for arch in amd64 arm64; do
             test -s "fcheck_${VERSION}_${arch}.deb"
             test -s "fcheck-${VERSION}-${arch}.AppImage"
             test "$(dpkg-deb -f "fcheck_${VERSION}_${arch}.deb" Architecture)" = "$arch"
           done
           sha256sum -- *.tar.gz *.zip *.deb *.AppImage > SHA256SUMS
-      - name: Create or populate release / 创建或补充发布附件
+      - name: Maintain GitHub Release / 自动维护发布说明与附件
         working-directory: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets,isDraft \
-              --jq 'if .isDraft then "DRAFT" else .assets[].name end' > existing.txt; then
-            if grep -Fxq DRAFT existing.txt; then exit 1; fi
-            # Never overwrite existing downloads. / 保留已有附件和发布说明。
-            count=0
-            files=(*.tar.gz *.zip *.deb *.AppImage SHA256SUMS)
-            for file in "${files[@]}"; do
-              if grep -Fxq "$file" existing.txt; then count=$((count+1)); fi
-            done
-            if (( count == ${#files[@]} )); then
-              echo "Already published / 发布附件已齐全"
-              exit 0
-            fi
-            if (( count > 0 )); then
-              echo "Conflicting assets, review before retry / 已有部分同名附件，请检查后重试"
-              exit 1
-            fi
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" *.tar.gz *.zip *.deb *.AppImage
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" SHA256SUMS
-            exit 0
-          fi
-          [[ "$GITHUB_EVENT_NAME" == push ]] || exit 1
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "fcheck $TAG" \
-            --notes 'Choose a download for your OS and CPU. Linux DEB and AppImage packages are available for amd64 and arm64. Verify it with SHA256SUMS. This AI-developed project primarily supports Linux. The macOS archive and its checksum are added separately after macOS tests pass.
-
-          Linux 提供 amd64 和 arm64 的 DEB 与 AppImage。请按操作系统和 CPU 架构选择文件，并使用 SHA256SUMS 校验。本项目由 AI 开发，主要维护 Linux 版本，macOS 测试通过后单独补传程序和校验文件。' \
-            *.tar.gz *.zip *.deb *.AppImage SHA256SUMS
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../scripts/release.py
